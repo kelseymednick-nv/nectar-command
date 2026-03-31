@@ -1,0 +1,13 @@
+{
+  "functions": {
+    "api/decision-briefer.js": { "maxDuration": 120 },
+    "api/profit-pulse.js":     { "maxDuration": 60  },
+    "api/store-performance.js":{ "maxDuration": 30  },
+    "api/growth-intelligence.js":{ "maxDuration": 30 },
+    "api/compliance-admin.js": { "maxDuration": 30  },
+    "api/generate.js":         { "maxDuration": 30  }
+  },
+  "rewrites": [
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
+}

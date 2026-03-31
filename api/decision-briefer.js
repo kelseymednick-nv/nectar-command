@@ -98,9 +98,14 @@ Rules:
     throw new Error(`Anthropic API error: ${response.status}`)
   }
 
-  const json   = await response.json()
-  const text   = json.content?.[0]?.text || '{}'
-  const parsed = JSON.parse(text.replace(/```json\n?|\n?```/g, '').trim())
+  const json = await response.json()
+  const text = json.content?.[0]?.text || '{}'
+
+  // Strip any markdown fences and extract the first valid JSON object
+  const stripped = text.replace(/```(?:json)?\n?/g, '').replace(/```/g, '').trim()
+  const match = stripped.match(/\{[\s\S]*\}/)
+  if (!match) throw new Error('No JSON object found in Claude response')
+  const parsed = JSON.parse(match[0])
 
   return parsed
 }

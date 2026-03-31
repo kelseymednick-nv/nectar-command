@@ -69,7 +69,6 @@ const S = {
     fontSize: 13,
     fontWeight: active ? 600 : 400,
     color: active ? C.pink : C.sub,
-    borderBottom: active ? `2px solid ${C.pink}` : '2px solid transparent',
     cursor: 'pointer',
     transition: 'color 0.15s',
     background: 'none',

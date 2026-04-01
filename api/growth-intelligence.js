@@ -110,23 +110,22 @@ function summarizeGrowth({ klaviyo, meta, google }) {
       const vals = stats.map(s => parseFloat(s[key] || 0)).filter(v => !isNaN(v))
       return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length) : null
     }
-    const avgOpenRate  = avg('open_rate')
-    const avgClickRate = avg('click_rate')
-    const avgUnsub     = avg('unsubscribes')
-    const avgDelivered = avg('delivered')
+    const avgOpenRate    = avg('open_rate')
+    const avgClickRate   = avg('click_rate')
+    // Klaviyo returns unsubscribe_rate directly — use it instead of computing from raw count
+    const avgUnsubRate   = avg('unsubscribe_rate')
 
-    // RPR = total revenue / total recipients across all campaigns
+    // RPR = total revenue / total recipients — only works if Klaviyo revenue attribution is active
     const totalRevenue    = stats.reduce((s, c) => s + parseFloat(c.revenue    || 0), 0)
     const totalRecipients = stats.reduce((s, c) => s + parseFloat(c.recipients || 0), 0)
-    const rpr = totalRecipients > 0 ? (totalRevenue / totalRecipients) : null
+    const hasRevenue      = stats.some(c => c.revenue != null && parseFloat(c.revenue) > 0)
+    const rpr = hasRevenue && totalRecipients > 0 ? (totalRevenue / totalRecipients) : null
 
     email = {
       openRate:  avgOpenRate  != null ? `${(avgOpenRate  * 100).toFixed(1)}%` : null,
       clickRate: avgClickRate != null ? `${(avgClickRate * 100).toFixed(1)}%` : null,
       rpr:       rpr != null ? `$${rpr.toFixed(2)}` : null,
-      unsubRate: avgDelivered > 0 && avgUnsub != null
-        ? `${((avgUnsub / avgDelivered) * 100).toFixed(2)}%`
-        : null,
+      unsubRate: avgUnsubRate != null ? `${(avgUnsubRate * 100).toFixed(2)}%` : null,
     }
   }
 
@@ -198,13 +197,7 @@ function summarizeGrowth({ klaviyo, meta, google }) {
   }
 
   const alerts = buildGrowthAlerts({ email, paid, google })
-
-  // Temporary debug — shows raw Klaviyo stat fields so we can verify revenue is returned
-  const _debug = klaviyo?.emailStats?.[0]
-    ? { klaviyoFirstStat: klaviyo.emailStats[0] }
-    : { klaviyoFirstStat: null }
-
-  return { email, paid, retention, alerts, _debug }
+  return { email, paid, retention, alerts }
 }
 
 // ─── Alert logic ─────────────────────────────────────────────────────────────

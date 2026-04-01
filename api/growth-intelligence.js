@@ -202,6 +202,7 @@ function summarizeGrowth({ klaviyo, meta, google }) {
   const _debug = {
     klaviyoStatus: klaviyo ? { emailCampaigns: klaviyo.emailCampaigns?.length, emailStats: klaviyo.emailStats?.length, error: klaviyo.error } : 'null',
     googleStatus:  google  ? { hasSummary: !!google.summary, unavailable: google.unavailable, error: google.error } : 'null',
+    metaStatus:    meta    ? { hasSummary: !!meta.summary, spend: meta.summary?.spend } : 'null — fetchMetaDirect returned null',
   }
 
   return { email, paid, retention, alerts, _debug }

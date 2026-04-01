@@ -199,9 +199,17 @@ function summarizeGrowth({ klaviyo, meta, google }) {
 
   const alerts = buildGrowthAlerts({ email, paid, google })
 
-  const _debug = klaviyo?.emailStats?.[0]
-    ? { klaviyoFirstStat: klaviyo.emailStats[0] }
-    : { klaviyoFirstStat: null }
+  const _debug = {
+    klaviyoRaw: klaviyo
+      ? {
+          unavailable:        klaviyo.unavailable ?? null,
+          emailStatsLength:   klaviyo.emailStats?.length ?? 'missing',
+          emailCampaigns:     klaviyo.emailCampaigns?.length ?? 'missing',
+          firstStat:          klaviyo.emailStats?.[0] ?? null,
+          error:              klaviyo.error ?? null,
+        }
+      : 'null — fetch to Studio failed',
+  }
 
   return { email, paid, retention, alerts, _debug }
 }

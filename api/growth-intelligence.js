@@ -197,14 +197,7 @@ function summarizeGrowth({ klaviyo, meta, google }) {
   }
 
   const alerts = buildGrowthAlerts({ email, paid, google })
-
-  const _debug = {
-    klaviyoStatus: klaviyo ? { emailCampaigns: klaviyo.emailCampaigns?.length, emailStats: klaviyo.emailStats?.length, error: klaviyo.error } : 'null',
-    googleStatus:  google  ? { hasSummary: !!google.summary, unavailable: google.unavailable, error: google.error } : 'null',
-    metaStatus:    meta    ? { hasSummary: !!meta.summary, spend: meta.summary?.spend, error: meta._error ?? null } : 'null — fetchMetaDirect returned null',
-  }
-
-  return { email, paid, retention, alerts, _debug }
+  return { email, paid, retention, alerts }
 }
 
 // ─── Alert logic ─────────────────────────────────────────────────────────────

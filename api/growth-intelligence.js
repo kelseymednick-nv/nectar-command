@@ -198,7 +198,13 @@ function summarizeGrowth({ klaviyo, meta, google }) {
   }
 
   const alerts = buildGrowthAlerts({ email, paid, google })
-  return { email, paid, retention, alerts }
+
+  // Temporary debug — shows raw Klaviyo stat fields so we can verify revenue is returned
+  const _debug = klaviyo?.emailStats?.[0]
+    ? { klaviyoFirstStat: klaviyo.emailStats[0] }
+    : { klaviyoFirstStat: null }
+
+  return { email, paid, retention, alerts, _debug }
 }
 
 // ─── Alert logic ─────────────────────────────────────────────────────────────

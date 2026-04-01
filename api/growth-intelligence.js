@@ -207,6 +207,7 @@ function summarizeGrowth({ klaviyo, meta, google }) {
           emailCampaigns:     klaviyo.emailCampaigns?.length ?? 'missing',
           firstStat:          klaviyo.emailStats?.[0] ?? null,
           error:              klaviyo.error ?? null,
+          campaignDebug:      klaviyo._campaignDebug ?? null,
         }
       : 'null — fetch to Studio failed',
   }

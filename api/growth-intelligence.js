@@ -21,7 +21,7 @@
 
 async function fetchMetaDirect(token, accountId) {
   // Call Meta Graph API directly — bypasses Studio token handling entirely
-  if (!token || !accountId) return null
+  if (!token || !accountId) return { _error: 'missing token or accountId' }
   const base = 'https://graph.facebook.com/v19.0'
   try {
     const summaryResp = await fetch(
@@ -29,8 +29,7 @@ async function fetchMetaDirect(token, accountId) {
     ).then(r => r.json())
 
     if (summaryResp.error) {
-      console.error('[meta-direct] API error:', summaryResp.error.message)
-      return null
+      return { _error: summaryResp.error.message, _code: summaryResp.error.code }
     }
 
     const s = summaryResp.data?.[0] || {}
@@ -202,7 +201,7 @@ function summarizeGrowth({ klaviyo, meta, google }) {
   const _debug = {
     klaviyoStatus: klaviyo ? { emailCampaigns: klaviyo.emailCampaigns?.length, emailStats: klaviyo.emailStats?.length, error: klaviyo.error } : 'null',
     googleStatus:  google  ? { hasSummary: !!google.summary, unavailable: google.unavailable, error: google.error } : 'null',
-    metaStatus:    meta    ? { hasSummary: !!meta.summary, spend: meta.summary?.spend } : 'null — fetchMetaDirect returned null',
+    metaStatus:    meta    ? { hasSummary: !!meta.summary, spend: meta.summary?.spend, error: meta._error ?? null } : 'null — fetchMetaDirect returned null',
   }
 
   return { email, paid, retention, alerts, _debug }

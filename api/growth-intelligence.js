@@ -41,7 +41,8 @@ export default async function handler(req, res) {
     const klaviyoKey  = process.env.KLAVIYO_API_KEY
     const shortToken  = process.env.META_ACCESS_TOKEN
     const metaAccount = process.env.META_AD_ACCOUNT_ID
-    const metaToken   = shortToken ? await getLongLivedToken(shortToken) : null
+    // Use token directly — long-lived exchange can interfere with ad account access
+    const metaToken = shortToken
 
     // Fetch all three channels in parallel
     const [klaviyo, meta, google] = await Promise.all([

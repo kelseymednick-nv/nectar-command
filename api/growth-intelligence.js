@@ -201,7 +201,7 @@ function summarizeGrowth({ klaviyo, meta, google }) {
   const _debug = {
     emailCampaigns: klaviyo?.emailCampaigns?.length ?? 'null',
     emailStats:     klaviyo?.emailStats?.length ?? 'null',
-    firstCampaign:  klaviyo?.emailCampaigns?.[0] ?? null,
+    firstCampaignStatus: klaviyo?.emailCampaigns?.[0]?.status ?? null,
     firstStat:      klaviyo?.emailStats?.[0] ?? null,
   }
 

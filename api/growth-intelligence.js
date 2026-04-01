@@ -19,17 +19,41 @@
  *   GOOGLE_ADS_LOGIN_CUSTOMER_ID — same as Studio
  */
 
-async function getLongLivedToken(shortToken) {
-  const appId     = process.env.META_APP_ID
-  const appSecret = process.env.META_APP_SECRET
-  if (!appId || !appSecret) return shortToken
+async function fetchMetaDirect(token, accountId) {
+  // Call Meta Graph API directly — bypasses Studio token handling entirely
+  if (!token || !accountId) return null
+  const base = 'https://graph.facebook.com/v19.0'
   try {
-    const resp = await fetch(
-      `https://graph.facebook.com/v19.0/oauth/access_token?grant_type=fb_exchange_token&client_id=${appId}&client_secret=${appSecret}&fb_exchange_token=${shortToken}`
+    const summaryResp = await fetch(
+      `${base}/act_${accountId}/insights?fields=spend,purchase_roas,actions,action_values,impressions,clicks,ctr,frequency&date_preset=last_7d&access_token=${token}`
     ).then(r => r.json())
-    return resp.access_token || shortToken
-  } catch {
-    return shortToken
+
+    if (summaryResp.error) {
+      console.error('[meta-direct] API error:', summaryResp.error.message)
+      return null
+    }
+
+    const s = summaryResp.data?.[0] || {}
+    const purchases     = (s.actions      || []).find(a => a.action_type === 'purchase')?.value || 0
+    const purchaseValue = (s.action_values || []).find(a => a.action_type === 'purchase')?.value || 0
+    const spend         = parseFloat(s.spend || 0)
+    const roas          = spend > 0 ? (parseFloat(purchaseValue) / spend).toFixed(2) : 0
+    const cpa           = purchases > 0 ? (spend / parseInt(purchases)).toFixed(2) : 0
+
+    return {
+      summary: {
+        spend:     spend.toFixed(2),
+        roas,
+        cpa,
+        purchases,
+        impressions: s.impressions,
+        ctr:         s.ctr,
+        frequency:   s.frequency,
+      }
+    }
+  } catch (err) {
+    console.error('[meta-direct] fetch error:', err.message)
+    return null
   }
 }
 
@@ -39,12 +63,12 @@ export default async function handler(req, res) {
     if (!studioBase) return res.status(200).json(buildStubResponse())
 
     const klaviyoKey  = process.env.KLAVIYO_API_KEY
-    const shortToken  = process.env.META_ACCESS_TOKEN
+    const metaToken   = process.env.META_ACCESS_TOKEN
     const metaAccount = process.env.META_AD_ACCOUNT_ID
-    // Use token directly — long-lived exchange can interfere with ad account access
-    const metaToken = shortToken
 
     // Fetch all three channels in parallel
+    // Meta: call directly to avoid token handling issues in Studio proxy
+    // Klaviyo + Google: proxy through Studio (they use server-side env vars reliably)
     const [klaviyo, meta, google] = await Promise.all([
       klaviyoKey
         ? fetch(`${studioBase}/api/briefing-klaviyo`, {
@@ -54,13 +78,8 @@ export default async function handler(req, res) {
           }).then(r => r.json()).catch(() => null)
         : null,
 
-      metaToken && metaAccount
-        ? fetch(`${studioBase}/api/briefing-meta`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ metaToken, metaAccountId: metaAccount }),
-          }).then(r => r.json()).catch(() => null)
-        : null,
+      // Direct Meta API call — no proxy, no token exchange
+      fetchMetaDirect(metaToken, metaAccount),
 
       // Google Ads uses server-side env vars — just POST with empty body
       fetch(`${studioBase}/api/briefing-google`, {

@@ -115,10 +115,15 @@ function summarizeGrowth({ klaviyo, meta, google }) {
     const avgUnsub     = avg('unsubscribes')
     const avgDelivered = avg('delivered')
 
+    // RPR = total revenue / total recipients across all campaigns
+    const totalRevenue    = stats.reduce((s, c) => s + parseFloat(c.revenue    || 0), 0)
+    const totalRecipients = stats.reduce((s, c) => s + parseFloat(c.recipients || 0), 0)
+    const rpr = totalRecipients > 0 ? (totalRevenue / totalRecipients) : null
+
     email = {
       openRate:  avgOpenRate  != null ? `${(avgOpenRate  * 100).toFixed(1)}%` : null,
       clickRate: avgClickRate != null ? `${(avgClickRate * 100).toFixed(1)}%` : null,
-      rpr:       null,
+      rpr:       rpr != null ? `$${rpr.toFixed(2)}` : null,
       unsubRate: avgDelivered > 0 && avgUnsub != null
         ? `${((avgUnsub / avgDelivered) * 100).toFixed(2)}%`
         : null,

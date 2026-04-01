@@ -115,10 +115,11 @@ function summarizeGrowth({ klaviyo, meta, google }) {
     // Klaviyo returns unsubscribe_rate directly — use it instead of computing from raw count
     const avgUnsubRate   = avg('unsubscribe_rate')
 
-    // RPR = total revenue / total recipients — only works if Klaviyo revenue attribution is active
-    const totalRevenue    = stats.reduce((s, c) => s + parseFloat(c.revenue    || 0), 0)
+    // RPR = total revenue / total recipients
+    // Klaviyo returns revenue as either 'revenue' or 'conversion_value' depending on account config
+    const totalRevenue    = stats.reduce((s, c) => s + parseFloat(c.revenue ?? c.conversion_value ?? 0), 0)
     const totalRecipients = stats.reduce((s, c) => s + parseFloat(c.recipients || 0), 0)
-    const hasRevenue      = stats.some(c => c.revenue != null && parseFloat(c.revenue) > 0)
+    const hasRevenue      = stats.some(c => parseFloat(c.revenue ?? c.conversion_value ?? 0) > 0)
     const rpr = hasRevenue && totalRecipients > 0 ? (totalRevenue / totalRecipients) : null
 
     email = {
@@ -197,7 +198,12 @@ function summarizeGrowth({ klaviyo, meta, google }) {
   }
 
   const alerts = buildGrowthAlerts({ email, paid, google })
-  return { email, paid, retention, alerts }
+
+  const _debug = klaviyo?.emailStats?.[0]
+    ? { klaviyoFirstStat: klaviyo.emailStats[0] }
+    : { klaviyoFirstStat: null }
+
+  return { email, paid, retention, alerts, _debug }
 }
 
 // ─── Alert logic ─────────────────────────────────────────────────────────────

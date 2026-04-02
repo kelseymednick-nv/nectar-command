@@ -56,36 +56,88 @@ async function fetchMetaDirect(token, accountId) {
   }
 }
 
+async function fetchKlaviyoDirect(apiKey) {
+  const headers = {
+    'Authorization': `Klaviyo-API-Key ${apiKey}`,
+    'revision': '2024-02-15',
+    'Content-Type': 'application/json',
+  }
+
+  try {
+    // Fetch sent email campaigns, sorted by most recent
+    const campaignsResp = await fetch(
+      `https://a.klaviyo.com/api/campaigns/?filter=equals(messages.channel,'email')&sort=-scheduled_at`,
+      { headers }
+    ).then(r => r.json())
+
+    if (campaignsResp.errors) return { unavailable: true, reason: campaignsResp.errors[0]?.detail }
+
+    const allCampaigns = campaignsResp.data || []
+    const sentCampaigns = allCampaigns.filter(c => c.attributes?.status === 'sent').slice(0, 8)
+
+    // Fetch stats for each sent campaign
+    const emailStats = []
+    for (const campaign of sentCampaigns) {
+      try {
+        const resp = await fetch('https://a.klaviyo.com/api/campaign-values-reports/', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            data: {
+              type: 'campaign-values-report',
+              attributes: {
+                timeframe: { key: 'last_30_days' },
+                campaign_ids: [campaign.id],
+                statistics: ['opens', 'open_rate', 'clicks', 'click_rate', 'delivered', 'recipients'],
+              },
+            },
+          }),
+        }).then(r => r.json())
+
+        const result = resp.data?.attributes?.results?.[0]
+        if (result) emailStats.push({ campaignId: campaign.id, ...result.statistics })
+      } catch { /* skip */ }
+      await new Promise(resolve => setTimeout(resolve, 200))
+    }
+
+    return {
+      emailCampaigns: sentCampaigns.slice(0, 10).map(c => ({
+        id: c.id,
+        name: c.attributes?.name,
+        status: c.attributes?.status,
+        scheduledAt: c.attributes?.scheduled_at,
+      })),
+      emailStats,
+    }
+  } catch (err) {
+    console.error('[klaviyo-direct]', err.message)
+    return null
+  }
+}
+
 export default async function handler(req, res) {
   try {
-    const studioBase = process.env.STUDIO_BASE_URL
-    if (!studioBase) return res.status(200).json(buildStubResponse())
+    const studioBase   = process.env.STUDIO_BASE_URL
+    const klaviyoKey   = process.env.KLAVIYO_API_KEY
+    const metaToken    = process.env.META_ACCESS_TOKEN
+    const metaAccount  = process.env.META_AD_ACCOUNT_ID
 
-    const klaviyoKey  = process.env.KLAVIYO_API_KEY
-    const metaToken   = process.env.META_ACCESS_TOKEN
-    const metaAccount = process.env.META_AD_ACCOUNT_ID
-
-    // Fetch all three channels in parallel
-    // Meta: call directly to avoid token handling issues in Studio proxy
-    // Klaviyo + Google: proxy through Studio (they use server-side env vars reliably)
+    // Fetch all three channels in parallel — all called directly from Command
     const [klaviyo, meta, google] = await Promise.all([
-      klaviyoKey
-        ? fetch(`${studioBase}/api/briefing-klaviyo`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ klaviyoKey }),
-          }).then(r => r.json()).catch(() => null)
-        : null,
+      // Klaviyo — direct API call, no Studio proxy
+      klaviyoKey ? fetchKlaviyoDirect(klaviyoKey) : null,
 
-      // Direct Meta API call — no proxy, no token exchange
+      // Meta — direct API call
       fetchMetaDirect(metaToken, metaAccount),
 
-      // Google Ads uses server-side env vars — just POST with empty body
-      fetch(`${studioBase}/api/briefing-google`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
-      }).then(r => r.json()).catch(() => null),
+      // Google Ads — still proxied through Studio (server-side refresh token)
+      studioBase
+        ? fetch(`${studioBase}/api/briefing-google`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({}),
+          }).then(r => r.json()).catch(() => null)
+        : null,
     ])
 
     const result = summarizeGrowth({ klaviyo, meta, google })
@@ -197,15 +249,7 @@ function summarizeGrowth({ klaviyo, meta, google }) {
   }
 
   const alerts = buildGrowthAlerts({ email, paid, google })
-
-  const _debug = {
-    emailCampaigns: klaviyo?.emailCampaigns?.length ?? 'null',
-    emailStats:     klaviyo?.emailStats?.length ?? 'null',
-    firstCampaignStatus: klaviyo?.emailCampaigns?.[0]?.status ?? null,
-    firstStat:      klaviyo?.emailStats?.[0] ?? null,
-  }
-
-  return { email, paid, retention, alerts, _debug }
+  return { email, paid, retention, alerts }
 }
 
 // ─── Alert logic ─────────────────────────────────────────────────────────────

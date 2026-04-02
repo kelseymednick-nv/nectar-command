@@ -64,7 +64,7 @@ async function fetchKlaviyoDirect(apiKey) {
   }
 
   try {
-    // Fetch sent email campaigns, sorted by most recent
+    // Fetch sent email campaigns sorted by most recent
     const campaignsResp = await fetch(
       `https://a.klaviyo.com/api/campaigns/?filter=equals(messages.channel,'email')&sort=-scheduled_at`,
       { headers }
@@ -75,33 +75,33 @@ async function fetchKlaviyoDirect(apiKey) {
     const allCampaigns = campaignsResp.data || []
     const sentCampaigns = allCampaigns.filter(c => c.attributes?.status?.toLowerCase() === 'sent').slice(0, 8)
 
-    // Fetch stats for each sent campaign
-    const emailStats = []
-    for (const campaign of sentCampaigns) {
-      try {
-        const resp = await fetch('https://a.klaviyo.com/api/campaign-values-reports/', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            data: {
-              type: 'campaign-values-report',
-              attributes: {
-                timeframe: { key: 'last_30_days' },
-                campaign_ids: [campaign.id],
-                statistics: ['opens', 'open_rate', 'clicks', 'click_rate', 'delivered', 'recipients'],
-              },
-            },
-          }),
-        }).then(r => r.json())
+    if (!sentCampaigns.length) return { emailCampaigns: [], emailStats: [] }
 
-        const result = resp.data?.attributes?.results?.[0]
-        if (result) emailStats.push({ campaignId: campaign.id, ...result.statistics })
-      } catch { /* skip */ }
-      await new Promise(resolve => setTimeout(resolve, 200))
-    }
+    // One batched request for all campaign stats — no looping, no timeouts
+    const statsResp = await fetch('https://a.klaviyo.com/api/campaign-values-reports/', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        data: {
+          type: 'campaign-values-report',
+          attributes: {
+            timeframe: { key: 'last_30_days' },
+            conversion_metric_id: 'QNJkRq', // Placed Order (Shopify)
+            campaign_ids: sentCampaigns.map(c => c.id),
+            statistics: ['opens', 'open_rate', 'clicks', 'click_rate', 'delivered', 'recipients', 'unsubscribes', 'unsubscribe_rate'],
+          },
+        },
+      }),
+    }).then(r => r.json())
+
+    const results = statsResp.data?.attributes?.results || []
+    const emailStats = results.map(r => ({
+      campaignId: r.groupings?.campaign_id,
+      ...r.statistics,
+    }))
 
     return {
-      emailCampaigns: sentCampaigns.slice(0, 10).map(c => ({
+      emailCampaigns: sentCampaigns.map(c => ({
         id: c.id,
         name: c.attributes?.name,
         status: c.attributes?.status,

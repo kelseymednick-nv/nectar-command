@@ -83,34 +83,79 @@ async function fetchTrafficData(date) {
   }))
 }
 
+// Keywords to match Shopify location names → STORE_MAP IDs
+const STORE_KEYWORDS = {
+  venetian:        ['venetian'],
+  nyny:            ['new york', 'nyny', 'ny ny'],
+  caesars:         ['caesars', 'caesar'],
+  mgm:             ['mgm'],
+  resorts_world:   ['resorts world', 'resorts'],
+  downtown_disney: ['downtown disney', 'disney'],
+}
+
 // ─── Shopify Retail (POS) ─────────────────────────────────────────────────────
 
 async function fetchRetailShopifyData(date) {
-  // TODO: Shopify Orders API — filter by location
-  // Docs: https://shopify.dev/docs/api/admin-rest/2024-01/resources/order
-  //
-  // GET https://{domain}/admin/api/2024-01/orders.json
-  //   ?status=any
-  //   &created_at_min={date}T00:00:00-08:00
-  //   &created_at_max={date}T23:59:59-08:00
-  //   &limit=250
-  //
-  // Each order has location_id — map to store names using Shopify Locations API:
-  // GET /admin/api/2024-01/locations.json
-  //
-  // const resp = await fetch(
-  //   `https://${process.env.SHOPIFY_RETAIL_DOMAIN}/admin/api/2024-01/orders.json?status=any&created_at_min=...`,
-  //   { headers: { 'X-Shopify-Access-Token': process.env.SHOPIFY_RETAIL_TOKEN } }
-  // ).then(r => r.json())
+  const domain  = process.env.SHOPIFY_RETAIL_DOMAIN
+  const token   = process.env.SHOPIFY_RETAIL_TOKEN
+  const headers = { 'X-Shopify-Access-Token': token }
 
-  // Stub — returns zero revenue for all stores until API is connected
-  return STORE_MAP.map(store => ({
-    id:           store.id,
-    transactions: 0,
-    revenue:      0,
-    atv:          0,
-    vsYesterday:  null,
-  }))
+  // Yesterday string for comparison
+  const yDate = new Date(date)
+  yDate.setDate(yDate.getDate() - 1)
+  const yesterday = yDate.toISOString().split('T')[0]
+
+  // Fetch locations + today's orders + yesterday's orders in parallel
+  const [locResp, todayResp, yestResp] = await Promise.all([
+    fetch(`https://${domain}/admin/api/2024-01/locations.json`, { headers }).then(r => r.json()),
+    fetch(`https://${domain}/admin/api/2024-01/orders.json?status=any&created_at_min=${date}T00:00:00-08:00&created_at_max=${date}T23:59:59-08:00&limit=250`, { headers }).then(r => r.json()),
+    fetch(`https://${domain}/admin/api/2024-01/orders.json?status=any&created_at_min=${yesterday}T00:00:00-08:00&created_at_max=${yesterday}T23:59:59-08:00&limit=250`, { headers }).then(r => r.json()),
+  ])
+
+  const locations      = locResp.locations || []
+  const todayOrders    = todayResp.orders  || []
+  const yestOrders     = yestResp.orders   || []
+
+  // Aggregate orders by location_id
+  const aggregate = (orders) => {
+    const map = {}
+    orders.forEach(order => {
+      const lid = order.location_id
+      if (!lid) return
+      if (!map[lid]) map[lid] = { transactions: 0, revenue: 0 }
+      map[lid].transactions++
+      map[lid].revenue += parseFloat(order.total_price || 0)
+    })
+    return map
+  }
+
+  const todayByLoc = aggregate(todayOrders)
+  const yestByLoc  = aggregate(yestOrders)
+
+  // Match each store in STORE_MAP to a Shopify location by keyword
+  return STORE_MAP.map(store => {
+    const keywords = STORE_KEYWORDS[store.id] || []
+    const loc = locations.find(l =>
+      keywords.some(kw => l.name.toLowerCase().includes(kw))
+    )
+
+    if (!loc) return { id: store.id, transactions: 0, revenue: 0, atv: 0, vsYesterday: null }
+
+    const today = todayByLoc[loc.id] || { transactions: 0, revenue: 0 }
+    const yest  = yestByLoc[loc.id]  || { revenue: 0 }
+    const atv   = today.transactions > 0 ? today.revenue / today.transactions : 0
+    const vsYesterday = yest.revenue > 0
+      ? (((today.revenue - yest.revenue) / yest.revenue) * 100).toFixed(1) + '%'
+      : null
+
+    return {
+      id:           store.id,
+      transactions: today.transactions,
+      revenue:      today.revenue,
+      atv,
+      vsYesterday,
+    }
+  })
 }
 
 // ─── Merge + analyze ──────────────────────────────────────────────────────────

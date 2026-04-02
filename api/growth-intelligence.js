@@ -144,7 +144,7 @@ async function fetchGoogleDirect() {
       ...(loginCustomerId ? { 'login-customer-id': loginCustomerId.replace(/-/g, '') } : {})
     }
 
-    const gaqlBase = `https://googleads.googleapis.com/v17/customers/${cid}/googleAds:searchStream`
+    const gaqlBase = `https://googleads.googleapis.com/v20/customers/${cid}/googleAds:searchStream`
     async function query(gaql) {
       const r = await fetch(gaqlBase, { method: 'POST', headers, body: JSON.stringify({ query: gaql }) })
       const text = await r.text()

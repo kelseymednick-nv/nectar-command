@@ -108,6 +108,13 @@ async function fetchKlaviyoDirect(apiKey) {
         scheduledAt: c.attributes?.scheduled_at,
       })),
       emailStats,
+      _debug: {
+        sentCount: sentCampaigns.length,
+        statsRespErrors: statsResp.errors ?? null,
+        statsRespDetail: statsResp.detail ?? null,
+        resultsLength: results.length,
+        firstResult: results[0] ?? null,
+      }
     }
   } catch (err) {
     console.error('[klaviyo-direct]', err.message)
@@ -249,7 +256,7 @@ function summarizeGrowth({ klaviyo, meta, google }) {
   }
 
   const alerts = buildGrowthAlerts({ email, paid, google })
-  return { email, paid, retention, alerts }
+  return { email, paid, retention, alerts, _klaviyoDebug: klaviyo?._debug ?? null }
 }
 
 // ─── Alert logic ─────────────────────────────────────────────────────────────

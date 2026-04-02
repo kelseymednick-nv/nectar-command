@@ -249,7 +249,15 @@ function summarizeGrowth({ klaviyo, meta, google }) {
   }
 
   const alerts = buildGrowthAlerts({ email, paid, google })
-  return { email, paid, retention, alerts }
+
+  const _debug = {
+    totalCampaigns:  klaviyo?.emailCampaigns?.length ?? 'null',
+    emailStats:      klaviyo?.emailStats?.length ?? 'null',
+    firstStat:       klaviyo?.emailStats?.[0] ?? null,
+    klaviyoError:    klaviyo?.unavailable ? klaviyo.reason : null,
+  }
+
+  return { email, paid, retention, alerts, _debug }
 }
 
 // ─── Alert logic ─────────────────────────────────────────────────────────────

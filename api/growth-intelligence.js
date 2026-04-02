@@ -94,10 +94,12 @@ async function fetchKlaviyoDirect(apiKey) {
     }).then(r => r.json())
 
     const results = statsResp.data?.attributes?.results || []
-    const emailStats = results.map(r => ({
-      campaignId: r.groupings?.campaign_id,
-      ...r.statistics,
-    }))
+    const emailStats = results
+      .filter(r => r.groupings?.send_channel === 'email')
+      .map(r => ({
+        campaignId: r.groupings?.campaign_id,
+        ...r.statistics,
+      }))
 
     return {
       emailCampaigns: sentCampaigns.map(c => ({
@@ -107,13 +109,6 @@ async function fetchKlaviyoDirect(apiKey) {
         scheduledAt: c.attributes?.scheduled_at,
       })),
       emailStats,
-      _debug: {
-        sentCount: sentCampaigns.length,
-        statsRespErrors: statsResp.errors ?? null,
-        statsRespDetail: statsResp.detail ?? null,
-        resultsLength: results.length,
-        firstResult: results[0] ?? null,
-      }
     }
   } catch (err) {
     console.error('[klaviyo-direct]', err.message)
@@ -255,7 +250,7 @@ function summarizeGrowth({ klaviyo, meta, google }) {
   }
 
   const alerts = buildGrowthAlerts({ email, paid, google })
-  return { email, paid, retention, alerts, _klaviyoDebug: klaviyo?._debug ?? null }
+  return { email, paid, retention, alerts }
 }
 
 // ─── Alert logic ─────────────────────────────────────────────────────────────

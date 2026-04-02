@@ -286,10 +286,6 @@ function summarizeGrowth({ klaviyo, meta, google }) {
       status:    roas >= 3.5 ? 'ok' : roas >= 2.5 ? 'warn' : 'alert',
     })
 
-    // Surface the semrush negative keyword alert if present
-    if (google.negativeKeywordAlert) {
-      channels._semrushAlert = google.negativeKeywordAlert
-    }
   }
 
   const blendedRoas = weightedRoasDen > 0
@@ -300,7 +296,7 @@ function summarizeGrowth({ klaviyo, meta, google }) {
     blendedRoas,
     totalSpend: totalSpend > 0 ? `$${totalSpend.toLocaleString()}` : '—',
     channels,
-    semrushAlert: google?.negativeKeywordAlert || null,
+    semrushAlert: null,
   }
 
   // ── Retention ──────────────────────────────────────────────────────────────
@@ -340,10 +336,6 @@ function buildGrowthAlerts({ email, paid, google }) {
       alerts.push({ priority: 'yellow', title: `${ch.name} CPA above target`, detail: `${ch.cpa} — target is $50 max.` })
   })
 
-  // Semrush negative keyword alert — always flag until confirmed resolved
-  if (google && !google.unavailable) {
-    alerts.push({ priority: 'yellow', title: 'Google Ads: semrush negative keyword missing', detail: '"semrush" has not been confirmed as a negative keyword — verify in Google Ads.' })
-  }
 
   return alerts
 }

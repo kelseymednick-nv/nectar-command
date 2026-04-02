@@ -144,10 +144,12 @@ async function fetchGoogleDirect() {
       ...(loginCustomerId ? { 'login-customer-id': loginCustomerId.replace(/-/g, '') } : {})
     }
 
-    const gaqlBase = `https://googleads.googleapis.com/v16/customers/${cid}/googleAds:searchStream`
+    const gaqlBase = `https://googleads.googleapis.com/v17/customers/${cid}/googleAds:searchStream`
     async function query(gaql) {
       const r = await fetch(gaqlBase, { method: 'POST', headers, body: JSON.stringify({ query: gaql }) })
-      const d = await r.json()
+      const text = await r.text()
+      let d
+      try { d = JSON.parse(text) } catch { throw new Error(`Google Ads API returned non-JSON: ${text.slice(0, 200)}`) }
       if (!Array.isArray(d)) {
         const err = d.error || d[0]?.error
         if (err) throw new Error(JSON.stringify(err))

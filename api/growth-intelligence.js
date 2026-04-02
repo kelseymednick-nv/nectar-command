@@ -108,6 +108,8 @@ async function fetchKlaviyoDirect(apiKey) {
         scheduledAt: c.attributes?.scheduled_at,
       })),
       emailStats,
+      _allCount: allCampaigns.length,
+      _statuses: allCampaigns.slice(0, 5).map(c => c.attributes?.status),
     }
   } catch (err) {
     console.error('[klaviyo-direct]', err.message)
@@ -251,10 +253,12 @@ function summarizeGrowth({ klaviyo, meta, google }) {
   const alerts = buildGrowthAlerts({ email, paid, google })
 
   const _debug = {
-    totalCampaigns:  klaviyo?.emailCampaigns?.length ?? 'null',
-    emailStats:      klaviyo?.emailStats?.length ?? 'null',
-    firstStat:       klaviyo?.emailStats?.[0] ?? null,
-    klaviyoError:    klaviyo?.unavailable ? klaviyo.reason : null,
+    allCampaignCount: klaviyo?._allCount ?? 'null',
+    sentCampaigns:    klaviyo?.emailCampaigns?.length ?? 'null',
+    emailStats:       klaviyo?.emailStats?.length ?? 'null',
+    statuses:         klaviyo?._statuses ?? null,
+    firstStat:        klaviyo?.emailStats?.[0] ?? null,
+    klaviyoError:     klaviyo?.unavailable ? klaviyo.reason : null,
   }
 
   return { email, paid, retention, alerts, _debug }

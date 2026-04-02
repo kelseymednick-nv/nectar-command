@@ -77,7 +77,7 @@ async function fetchKlaviyoDirect(apiKey) {
 
     if (!sentCampaigns.length) return { emailCampaigns: [], emailStats: [] }
 
-    // One batched request for all campaign stats — no looping, no timeouts
+    // One request for aggregate email stats across all campaigns in timeframe
     const statsResp = await fetch('https://a.klaviyo.com/api/campaign-values-reports/', {
       method: 'POST',
       headers,
@@ -87,7 +87,6 @@ async function fetchKlaviyoDirect(apiKey) {
           attributes: {
             timeframe: { key: 'last_30_days' },
             conversion_metric_id: 'QNJkRq', // Placed Order (Shopify)
-            campaign_ids: sentCampaigns.map(c => c.id),
             statistics: ['opens', 'open_rate', 'clicks', 'click_rate', 'delivered', 'recipients', 'unsubscribes', 'unsubscribe_rate'],
           },
         },

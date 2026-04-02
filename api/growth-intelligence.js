@@ -116,6 +116,71 @@ async function fetchKlaviyoDirect(apiKey) {
   }
 }
 
+async function fetchGoogleDirect() {
+  const developerToken  = process.env.GOOGLE_ADS_DEVELOPER_TOKEN
+  const clientId        = process.env.GOOGLE_ADS_CLIENT_ID
+  const clientSecret    = process.env.GOOGLE_ADS_CLIENT_SECRET
+  const refreshToken    = process.env.GOOGLE_ADS_REFRESH_TOKEN
+  const customerId      = process.env.GOOGLE_ADS_CUSTOMER_ID
+  const loginCustomerId = process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID
+
+  if (!developerToken || !clientId || !clientSecret || !refreshToken || !customerId)
+    return { unavailable: true, reason: 'Google Ads env vars not configured in Command' }
+
+  try {
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken, grant_type: 'refresh_token' })
+    })
+    const tokenData = await tokenRes.json()
+    if (!tokenData.access_token) return { unavailable: true, reason: 'OAuth token exchange failed' }
+
+    const cid = customerId.replace(/-/g, '')
+    const headers = {
+      'Authorization': `Bearer ${tokenData.access_token}`,
+      'developer-token': developerToken,
+      'Content-Type': 'application/json',
+      ...(loginCustomerId ? { 'login-customer-id': loginCustomerId.replace(/-/g, '') } : {})
+    }
+
+    const gaqlBase = `https://googleads.googleapis.com/v16/customers/${cid}/googleAds:searchStream`
+    async function query(gaql) {
+      const r = await fetch(gaqlBase, { method: 'POST', headers, body: JSON.stringify({ query: gaql }) })
+      const d = await r.json()
+      if (!Array.isArray(d)) {
+        const err = d.error || d[0]?.error
+        if (err) throw new Error(JSON.stringify(err))
+        return d[0]?.results || []
+      }
+      return d.flatMap(chunk => chunk.results || [])
+    }
+
+    const now = new Date()
+    const until = now.toISOString().split('T')[0]
+    const since = new Date(now - 7 * 864e5).toISOString().split('T')[0]
+
+    const summaryResults = await query(`
+      SELECT metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.clicks, metrics.impressions, metrics.ctr
+      FROM customer WHERE segments.date BETWEEN '${since}' AND '${until}'
+    `)
+
+    const s = summaryResults[0]?.metrics || {}
+    const spend = parseInt(s.cost_micros || 0) / 1e6
+    const convValue = parseFloat(s.conversions_value || 0)
+    const conversions = parseFloat(s.conversions || 0)
+    const roas = spend > 0 ? (convValue / spend).toFixed(2) : 0
+    const cpa  = conversions > 0 ? (spend / conversions).toFixed(2) : 0
+
+    return {
+      summary: { spend: spend.toFixed(2), roas, cpa, conversions, conversionValue: convValue.toFixed(2) },
+    }
+  } catch (err) {
+    console.error('[google-direct]', err.message)
+    return { unavailable: true, reason: err.message }
+  }
+}
+
 export default async function handler(req, res) {
   try {
     const studioBase   = process.env.STUDIO_BASE_URL
@@ -131,14 +196,8 @@ export default async function handler(req, res) {
       // Meta — direct API call
       fetchMetaDirect(metaToken, metaAccount),
 
-      // Google Ads — still proxied through Studio (server-side refresh token)
-      studioBase
-        ? fetch(`${studioBase}/api/briefing-google`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({}),
-          }).then(r => r.json()).catch(() => null)
-        : null,
+      // Google Ads — direct call, no Studio proxy
+      fetchGoogleDirect(),
     ])
 
     const result = summarizeGrowth({ klaviyo, meta, google })

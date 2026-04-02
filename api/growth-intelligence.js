@@ -309,7 +309,7 @@ function summarizeGrowth({ klaviyo, meta, google }) {
   }
 
   const alerts = buildGrowthAlerts({ email, paid, google })
-  return { email, paid, retention, alerts }
+  return { email, paid, retention, alerts, _googleDebug: google?.unavailable ? google.reason : null }
 }
 
 // ─── Alert logic ─────────────────────────────────────────────────────────────

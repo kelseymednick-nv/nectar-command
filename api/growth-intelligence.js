@@ -174,9 +174,21 @@ async function fetchGoogleDirect() {
     const roas = spend > 0 ? (convValue / spend).toFixed(2) : 0
     const cpa  = conversions > 0 ? (spend / conversions).toFixed(2) : 0
 
+    // Debug: check if cost_micros is accessible at all
+    let costDebug = []
+    try {
+      const costCheck = await query(`SELECT campaign.name, campaign.advertising_channel_type, metrics.cost_micros, metrics.conversions FROM campaign ORDER BY metrics.cost_micros DESC LIMIT 5`)
+      costDebug = costCheck.map(r => ({
+        name: r.campaign?.name,
+        type: r.campaign?.advertising_channel_type,
+        cost_micros: r.metrics?.cost_micros,
+        conversions: r.metrics?.conversions,
+      }))
+    } catch(e) { costDebug = [{ error: e.message }] }
+
     return {
       summary: { spend: spend.toFixed(2), roas, cpa, conversions, conversionValue: convValue.toFixed(2) },
-      _debug: { resultCount: summaryResults.length, firstResult: summaryResults[0] || null }
+      _debug: { resultCount: summaryResults.length, firstResult: summaryResults[0] || null, costDebug }
     }
   } catch (err) {
     console.error('[google-direct]', err.message)

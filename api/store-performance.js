@@ -2,33 +2,23 @@
  * Store Performance Agent
  *
  * Aggregates data from:
- *   - Storetraffic T.M.A.S. API  → Foot traffic per location, per hour
+ *   - Storetraffic T.M.A.S. API  → Foot traffic per location
  *   - Shopify (Retail)            → POS sales per corporate store
  *
  * Required env vars:
- *   STORETRAFFIC_API_KEY       — chain-level API key from T.M.A.S.
- *   STORETRAFFIC_CHAIN_ID      — your chain ID in T.M.A.S.
+ *   STORETRAFFIC_API_KEY       — T.M.A.S. Traffic Web API key
+ *   STORETRAFFIC_BASE_URL      — https://www.smssoftware.net/tmas
  *   SHOPIFY_RETAIL_TOKEN       — Retail Shopify access token
- *   SHOPIFY_RETAIL_DOMAIN      — e.g. nectarretail.myshopify.com
- *
- * Store IDs to configure in T.M.A.S. (map name → location_id):
- *   venetian, nyny, caesars, mgm, resorts_world, downtown_disney
- *
- * Produces:
- *   → Foot traffic per location per hour
- *   → Conversion rate: traffic vs transactions
- *   → Revenue per store
- *   → Average Transaction Value (ATV)
- *   → Underperforming location alerts
+ *   SHOPIFY_RETAIL_DOMAIN      — nectar-life-retail-stores.myshopify.com
  */
 
 const STORE_MAP = [
-  { id: 'venetian',        name: 'Venetian',          tmasId: null }, // TODO: set T.M.A.S. location IDs
-  { id: 'nyny',            name: 'New York New York',  tmasId: null },
-  { id: 'caesars',         name: 'Caesars',            tmasId: null },
-  { id: 'mgm',             name: 'MGM Grand',          tmasId: null },
-  { id: 'resorts_world',   name: 'Resorts World',      tmasId: null },
-  { id: 'downtown_disney', name: 'Downtown Disney',    tmasId: null },
+  { id: 'venetian',        name: 'Venetian',          tmasId: 6660 },
+  { id: 'nyny',            name: 'New York New York',  tmasId: 9876 },
+  { id: 'caesars',         name: 'Caesars',            tmasId: 9428 },
+  { id: 'mgm',             name: 'MGM Grand',          tmasId: 1748 },
+  { id: 'downtown_disney', name: 'Downtown Disney',    tmasId: 3663 },
+  { id: 'universal',       name: 'Universal',          tmasId: 1124 },
 ]
 
 const CONVERSION_FLOOR = 12  // % — alert if below this
@@ -45,8 +35,9 @@ export default async function handler(req, res) {
 
     const stores = mergeStoreData(trafficData, shopifyData)
     const { topStore, bottomStore, totalTraffic, totalTransactions, alerts } = analyzeStores(stores)
+    const _trafficRaw = trafficData.map(t => ({ id: t.id, traffic: t.traffic, raw: t._raw }))
 
-    res.status(200).json({ stores, topStore, bottomStore, totalTraffic, totalTransactions, alerts })
+    res.status(200).json({ stores, topStore, bottomStore, totalTraffic, totalTransactions, alerts, _trafficRaw })
   } catch (err) {
     console.error('[store-performance]', err)
     res.status(500).json({ error: err.message })
@@ -56,31 +47,54 @@ export default async function handler(req, res) {
 // ─── Storetraffic T.M.A.S. API ───────────────────────────────────────────────
 
 async function fetchTrafficData(date) {
-  // TODO: Replace with real T.M.A.S. REST API call
-  // Docs: Contact Storetraffic for T.M.A.S. REST API documentation
-  //
-  // Base URL: https://api.storetraffic.com/v1  (confirm with your T.M.A.S. rep)
-  // Auth: API key header → X-API-KEY: process.env.STORETRAFFIC_API_KEY
-  //
-  // GET /chains/{chainId}/locations?date={date}
-  //   Returns traffic counts per location for the given date
-  //
-  // GET /chains/{chainId}/locations/{locationId}/hourly?date={date}
-  //   Returns hourly traffic breakdown for a single location
-  //
-  // Example:
-  // const resp = await fetch(
-  //   `https://api.storetraffic.com/v1/chains/${process.env.STORETRAFFIC_CHAIN_ID}/locations?date=${date}`,
-  //   { headers: { 'X-API-KEY': process.env.STORETRAFFIC_API_KEY } }
-  // ).then(r => r.json())
+  const apiKey  = process.env.STORETRAFFIC_API_KEY
+  const baseUrl = process.env.STORETRAFFIC_BASE_URL || 'https://www.smssoftware.net/tmas'
 
-  // Stub — returns zero traffic for all stores until API is connected
-  return STORE_MAP.map(store => ({
-    id:           store.id,
-    traffic:      0,
-    hourlyPeak:   null,
-    hourlyTrough: null,
-  }))
+  if (!apiKey) return STORE_MAP.map(store => ({ id: store.id, traffic: 0, hourlyPeak: null, hourlyTrough: null }))
+
+  // Format date as MM/dd/YYYY for T.M.A.S. API
+  const [year, month, day] = date.split('-')
+  const fDate = `${month}/${day}/${year}`
+
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
+  const results = []
+
+  for (const store of STORE_MAP) {
+    if (!store.tmasId) {
+      results.push({ id: store.id, traffic: 0, hourlyPeak: null, hourlyTrough: null })
+      continue
+    }
+    try {
+      const url = `${baseUrl}/manTrafExp?fromDate=${fDate}&toDate=${fDate}&interval=1440&hours=0&reqType=td&apiKey=${apiKey}&locationId=${store.tmasId}`
+      const text = await fetch(url).then(r => r.text())
+      const traffic = parseTrafficCount(text)
+      results.push({ id: store.id, traffic, hourlyPeak: null, hourlyTrough: null, _raw: text.slice(0, 300) })
+    } catch (e) {
+      results.push({ id: store.id, traffic: 0, hourlyPeak: null, hourlyTrough: null })
+    }
+    await delay(2100) // T.M.A.S. rate limit: 1 req per 2 seconds
+  }
+
+  return results
+}
+
+function parseTrafficCount(text) {
+  // Try JSON first
+  try {
+    const json = JSON.parse(text)
+    // Common JSON shapes: { traffic: N }, { count: N }, { total: N }, array of records
+    if (typeof json.traffic === 'number') return json.traffic
+    if (typeof json.count   === 'number') return json.count
+    if (typeof json.total   === 'number') return json.total
+    if (Array.isArray(json) && json[0]?.traffic) return json.reduce((s, r) => s + (parseInt(r.traffic) || 0), 0)
+  } catch {}
+  // Try XML — look for numeric value in tags like <traffic>N</traffic> or <in>N</in>
+  const xmlMatch = text.match(/<(?:traffic|in|count|total|visitors)[^>]*>(\d+)<\//i)
+  if (xmlMatch) return parseInt(xmlMatch[1])
+  // Try plain number
+  const numMatch = text.trim().match(/^\d+$/)
+  if (numMatch) return parseInt(numMatch[0])
+  return 0
 }
 
 // Keywords to match Shopify location names → STORE_MAP IDs
@@ -89,8 +103,8 @@ const STORE_KEYWORDS = {
   nyny:            ['new york', 'nyny', 'ny ny'],
   caesars:         ['caesars', 'caesar'],
   mgm:             ['mgm'],
-  resorts_world:   ['resorts world', 'resorts'],
-  downtown_disney: ['downtown disney', 'disney'],
+  downtown_disney: ['downtown disney', 'disney', 'anaheim'],
+  universal:       ['universal'],
 }
 
 // ─── Shopify Retail (POS) ─────────────────────────────────────────────────────

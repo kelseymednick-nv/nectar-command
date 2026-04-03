@@ -184,12 +184,8 @@ async function fetchGoogleDirect() {
       })
       const mccData = await mccResp.json()
       const mccResults = Array.isArray(mccData) ? mccData.flatMap(c => c.results || []) : mccData[0]?.results || []
-      accountInfo.subAccounts = mccResults.map(r => ({
-        id: r.customer_client?.id,
-        name: r.customer_client?.descriptive_name,
-        level: r.customer_client?.level,
-        status: r.customer_client?.status,
-      }))
+      accountInfo.subAccounts = mccResults
+      accountInfo.rawFirst = mccResults[0] || null
     } catch (e) { accountInfo.mccError = e.message }
 
     return {

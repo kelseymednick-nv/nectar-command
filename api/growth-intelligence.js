@@ -174,24 +174,8 @@ async function fetchGoogleDirect() {
     const roas = spend > 0 ? (convValue / spend).toFixed(2) : 0
     const cpa  = conversions > 0 ? (spend / conversions).toFixed(2) : 0
 
-    // Debug: query MCC directly to list all sub-accounts
-    let accountInfo = {}
-    try {
-      const mccId = loginCustomerId ? loginCustomerId.replace(/-/g, '') : cid
-      const mccBase = `https://googleads.googleapis.com/v20/customers/${mccId}/googleAds:searchStream`
-      const mccResp = await fetch(mccBase, {
-        method: 'POST', headers,
-        body: JSON.stringify({ query: `SELECT customer_client.id, customer_client.descriptive_name, customer_client.level, customer_client.status FROM customer_client ORDER BY customer_client.level` })
-      })
-      const mccData = await mccResp.json()
-      const mccResults = Array.isArray(mccData) ? mccData.flatMap(c => c.results || []) : mccData[0]?.results || []
-      accountInfo.subAccounts = mccResults
-      accountInfo.rawFirst = mccResults[0] || null
-    } catch (e) { accountInfo.mccError = e.message }
-
     return {
       summary: { spend: spend.toFixed(2), roas, cpa, conversions, conversionValue: convValue.toFixed(2) },
-      _debug: { resultCount: summaryResults.length, since, until, cid, accountInfo }
     }
   } catch (err) {
     console.error('[google-direct]', err.message)
@@ -323,7 +307,7 @@ function summarizeGrowth({ klaviyo, meta, google }) {
   }
 
   const alerts = buildGrowthAlerts({ email, paid, google })
-  return { email, paid, retention, alerts, _googleDebug: google?.unavailable ? google.reason : null, _googleRaw: google?._debug || null }
+  return { email, paid, retention, alerts }
 }
 
 // ─── Alert logic ─────────────────────────────────────────────────────────────

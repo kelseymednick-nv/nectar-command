@@ -175,6 +175,7 @@ async function fetchGoogleDirect() {
 
     return {
       summary: { spend: spend.toFixed(2), roas, cpa, conversions, conversionValue: convValue.toFixed(2) },
+      _debug: { resultCount: summaryResults.length, firstResult: summaryResults[0] || null, since, until, cid }
     }
   } catch (err) {
     console.error('[google-direct]', err.message)
@@ -306,7 +307,7 @@ function summarizeGrowth({ klaviyo, meta, google }) {
   }
 
   const alerts = buildGrowthAlerts({ email, paid, google })
-  return { email, paid, retention, alerts, _googleDebug: google?.unavailable ? google.reason : null }
+  return { email, paid, retention, alerts, _googleDebug: google?.unavailable ? google.reason : null, _googleRaw: google?._debug || null }
 }
 
 // ─── Alert logic ─────────────────────────────────────────────────────────────

@@ -164,13 +164,12 @@ async function fetchGoogleDirect() {
 
     const summaryResults = await query(`
       SELECT metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.clicks, metrics.impressions, metrics.ctr
-      FROM customer WHERE segments.date BETWEEN '${since}' AND '${until}'
+      FROM campaign WHERE segments.date BETWEEN '${since}' AND '${until}'
     `)
 
-    const s = summaryResults[0]?.metrics || {}
-    const spend = parseInt(s.cost_micros || 0) / 1e6
-    const convValue = parseFloat(s.conversions_value || 0)
-    const conversions = parseFloat(s.conversions || 0)
+    const spend = summaryResults.reduce((sum, r) => sum + parseInt(r.metrics?.cost_micros || 0), 0) / 1e6
+    const convValue = summaryResults.reduce((sum, r) => sum + parseFloat(r.metrics?.conversions_value || 0), 0)
+    const conversions = summaryResults.reduce((sum, r) => sum + parseFloat(r.metrics?.conversions || 0), 0)
     const roas = spend > 0 ? (convValue / spend).toFixed(2) : 0
     const cpa  = conversions > 0 ? (spend / conversions).toFixed(2) : 0
 

@@ -35,9 +35,8 @@ export default async function handler(req, res) {
 
     const stores = mergeStoreData(trafficData, shopifyData)
     const { topStore, bottomStore, totalTraffic, totalTransactions, alerts } = analyzeStores(stores)
-    const _trafficRaw = trafficData.map(t => ({ id: t.id, traffic: t.traffic, raw: t._raw }))
 
-    res.status(200).json({ stores, topStore, bottomStore, totalTraffic, totalTransactions, alerts, _trafficRaw })
+    res.status(200).json({ stores, topStore, bottomStore, totalTraffic, totalTransactions, alerts })
   } catch (err) {
     console.error('[store-performance]', err)
     res.status(500).json({ error: err.message })
@@ -79,21 +78,19 @@ async function fetchTrafficData(date) {
 }
 
 function parseTrafficCount(text) {
-  // Try JSON first
+  // T.M.A.S. returns XML: <data trafficValue="216.0" .../>
+  const attrMatch = text.match(/trafficValue="([\d.]+)"/i)
+  if (attrMatch) {
+    const val = parseFloat(attrMatch[1])
+    return val > 0 ? Math.round(val) : 0  // -1.0 means no sensor data
+  }
+  // Fallback: JSON
   try {
     const json = JSON.parse(text)
-    // Common JSON shapes: { traffic: N }, { count: N }, { total: N }, array of records
     if (typeof json.traffic === 'number') return json.traffic
     if (typeof json.count   === 'number') return json.count
     if (typeof json.total   === 'number') return json.total
-    if (Array.isArray(json) && json[0]?.traffic) return json.reduce((s, r) => s + (parseInt(r.traffic) || 0), 0)
   } catch {}
-  // Try XML — look for numeric value in tags like <traffic>N</traffic> or <in>N</in>
-  const xmlMatch = text.match(/<(?:traffic|in|count|total|visitors)[^>]*>(\d+)<\//i)
-  if (xmlMatch) return parseInt(xmlMatch[1])
-  // Try plain number
-  const numMatch = text.trim().match(/^\d+$/)
-  if (numMatch) return parseInt(numMatch[0])
   return 0
 }
 

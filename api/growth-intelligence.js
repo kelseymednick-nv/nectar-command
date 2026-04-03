@@ -173,17 +173,24 @@ async function fetchGoogleDirect() {
     const roas = spend > 0 ? (convValue / spend).toFixed(2) : 0
     const cpa  = conversions > 0 ? (spend / conversions).toFixed(2) : 0
 
-    // Debug: get account name and any campaigns regardless of date
+    // Debug: query MCC directly to list all sub-accounts
     let accountInfo = {}
     try {
-      const custResults = await query(`SELECT customer.id, customer.descriptive_name FROM customer LIMIT 1`)
-      accountInfo.name = custResults[0]?.customer?.descriptive_name || 'unknown'
-    } catch (e) { accountInfo.nameError = e.message }
-
-    try {
-      const anyCampaigns = await query(`SELECT campaign.id, campaign.name, campaign.status FROM campaign LIMIT 5`)
-      accountInfo.campaigns = anyCampaigns.map(r => ({ id: r.campaign?.id, name: r.campaign?.name, status: r.campaign?.status }))
-    } catch (e) { accountInfo.campaignError = e.message }
+      const mccId = loginCustomerId ? loginCustomerId.replace(/-/g, '') : cid
+      const mccBase = `https://googleads.googleapis.com/v20/customers/${mccId}/googleAds:searchStream`
+      const mccResp = await fetch(mccBase, {
+        method: 'POST', headers,
+        body: JSON.stringify({ query: `SELECT customer_client.id, customer_client.descriptive_name, customer_client.level, customer_client.status FROM customer_client ORDER BY customer_client.level` })
+      })
+      const mccData = await mccResp.json()
+      const mccResults = Array.isArray(mccData) ? mccData.flatMap(c => c.results || []) : mccData[0]?.results || []
+      accountInfo.subAccounts = mccResults.map(r => ({
+        id: r.customer_client?.id,
+        name: r.customer_client?.descriptive_name,
+        level: r.customer_client?.level,
+        status: r.customer_client?.status,
+      }))
+    } catch (e) { accountInfo.mccError = e.message }
 
     return {
       summary: { spend: spend.toFixed(2), roas, cpa, conversions, conversionValue: convValue.toFixed(2) },

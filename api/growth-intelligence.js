@@ -173,9 +173,25 @@ async function fetchGoogleDirect() {
     const roas = spend > 0 ? (convValue / spend).toFixed(2) : 0
     const cpa  = conversions > 0 ? (spend / conversions).toFixed(2) : 0
 
+    // If no results, try to find sub-accounts (MCC scenario)
+    let subAccounts = []
+    if (summaryResults.length === 0) {
+      try {
+        const clientResults = await query(`
+          SELECT customer_client.id, customer_client.descriptive_name, customer_client.level
+          FROM customer_client WHERE customer_client.level <= 1
+        `)
+        subAccounts = clientResults.map(r => ({
+          id: r.customer_client?.id,
+          name: r.customer_client?.descriptive_name,
+          level: r.customer_client?.level,
+        }))
+      } catch (e) { subAccounts = [{ error: e.message }] }
+    }
+
     return {
       summary: { spend: spend.toFixed(2), roas, cpa, conversions, conversionValue: convValue.toFixed(2) },
-      _debug: { resultCount: summaryResults.length, firstResult: summaryResults[0] || null, since, until, cid }
+      _debug: { resultCount: summaryResults.length, since, until, cid, subAccounts }
     }
   } catch (err) {
     console.error('[google-direct]', err.message)

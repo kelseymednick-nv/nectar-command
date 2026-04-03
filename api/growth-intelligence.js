@@ -137,11 +137,12 @@ async function fetchGoogleDirect() {
     if (!tokenData.access_token) return { unavailable: true, reason: 'OAuth token exchange failed' }
 
     const cid = customerId.replace(/-/g, '')
+    const cleanLoginId = loginCustomerId ? loginCustomerId.replace(/-/g, '') : null
     const headers = {
       'Authorization': `Bearer ${tokenData.access_token}`,
       'developer-token': developerToken,
       'Content-Type': 'application/json',
-      ...(loginCustomerId ? { 'login-customer-id': loginCustomerId.replace(/-/g, '') } : {})
+      ...(cleanLoginId && cleanLoginId !== cid ? { 'login-customer-id': cleanLoginId } : {})
     }
 
     const gaqlBase = `https://googleads.googleapis.com/v20/customers/${cid}/googleAds:searchStream`

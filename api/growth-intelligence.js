@@ -173,25 +173,21 @@ async function fetchGoogleDirect() {
     const roas = spend > 0 ? (convValue / spend).toFixed(2) : 0
     const cpa  = conversions > 0 ? (spend / conversions).toFixed(2) : 0
 
-    // If no results, try to find sub-accounts (MCC scenario)
-    let subAccounts = []
-    if (summaryResults.length === 0) {
-      try {
-        const clientResults = await query(`
-          SELECT customer_client.id, customer_client.descriptive_name, customer_client.level
-          FROM customer_client WHERE customer_client.level <= 1
-        `)
-        subAccounts = clientResults.map(r => ({
-          id: r.customer_client?.id,
-          name: r.customer_client?.descriptive_name,
-          level: r.customer_client?.level,
-        }))
-      } catch (e) { subAccounts = [{ error: e.message }] }
-    }
+    // Debug: get account name and any campaigns regardless of date
+    let accountInfo = {}
+    try {
+      const custResults = await query(`SELECT customer.id, customer.descriptive_name FROM customer LIMIT 1`)
+      accountInfo.name = custResults[0]?.customer?.descriptive_name || 'unknown'
+    } catch (e) { accountInfo.nameError = e.message }
+
+    try {
+      const anyCampaigns = await query(`SELECT campaign.id, campaign.name, campaign.status FROM campaign LIMIT 5`)
+      accountInfo.campaigns = anyCampaigns.map(r => ({ id: r.campaign?.id, name: r.campaign?.name, status: r.campaign?.status }))
+    } catch (e) { accountInfo.campaignError = e.message }
 
     return {
       summary: { spend: spend.toFixed(2), roas, cpa, conversions, conversionValue: convValue.toFixed(2) },
-      _debug: { resultCount: summaryResults.length, since, until, cid, subAccounts }
+      _debug: { resultCount: summaryResults.length, since, until, cid, accountInfo }
     }
   } catch (err) {
     console.error('[google-direct]', err.message)

@@ -16,11 +16,16 @@ const C = {
   blue:     '#60A5FA',
 }
 
+const FONT = {
+  serif: "'Gelica', 'Georgia', serif",
+  sans:  "'MuseoSansRounded', 'Helvetica Neue', sans-serif",
+}
+
 const S = {
   app: {
     minHeight: '100vh',
     background: C.bg,
-    fontFamily: "'Inter', sans-serif",
+    fontFamily: FONT.sans,
     color: C.text,
   },
   header: {
@@ -30,30 +35,31 @@ const S = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    height: 60,
+    height: 64,
   },
   logo: {
     display: 'flex',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
   },
   logoMark: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    background: `linear-gradient(135deg, ${C.pink}, ${C.blush})`,
+    width: 30,
+    height: 30,
+    objectFit: 'contain',
   },
   logoText: {
-    fontSize: 15,
-    fontWeight: 700,
-    letterSpacing: '0.08em',
+    fontFamily: FONT.serif,
+    fontSize: 16,
+    fontWeight: 600,
+    letterSpacing: '0.02em',
     color: C.text,
   },
   logoSub: {
-    fontSize: 11,
-    fontWeight: 400,
+    fontFamily: FONT.sans,
+    fontSize: 10,
+    fontWeight: 300,
     color: C.sub,
-    letterSpacing: '0.12em',
+    letterSpacing: '0.14em',
     textTransform: 'uppercase',
   },
   nav: {
@@ -66,15 +72,16 @@ const S = {
   },
   tab: (active) => ({
     padding: '14px 18px',
-    fontSize: 13,
-    fontWeight: active ? 600 : 400,
+    fontFamily: FONT.sans,
+    fontSize: 12.5,
+    fontWeight: active ? 700 : 400,
     color: active ? C.pink : C.sub,
     cursor: 'pointer',
     transition: 'color 0.15s',
     background: 'none',
     border: 'none',
     borderBottom: active ? `2px solid ${C.pink}` : '2px solid transparent',
-    letterSpacing: '0.02em',
+    letterSpacing: '0.04em',
   }),
   body: {
     padding: '28px 32px',
@@ -94,29 +101,34 @@ const S = {
     flex: 1,
   },
   cardLabel: {
-    fontSize: 11,
-    fontWeight: 600,
+    fontFamily: FONT.sans,
+    fontSize: 10.5,
+    fontWeight: 700,
     color: C.sub,
-    letterSpacing: '0.1em',
+    letterSpacing: '0.12em',
     textTransform: 'uppercase',
     marginBottom: 8,
   },
   cardValue: {
+    fontFamily: FONT.serif,
     fontSize: 28,
-    fontWeight: 700,
+    fontWeight: 600,
     color: C.text,
-    letterSpacing: '-0.02em',
+    letterSpacing: '-0.01em',
   },
   cardSub: {
+    fontFamily: FONT.sans,
     fontSize: 12,
+    fontWeight: 300,
     color: C.sub,
     marginTop: 4,
   },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: 600,
+    fontFamily: FONT.sans,
+    fontSize: 11,
+    fontWeight: 700,
     color: C.sub,
-    letterSpacing: '0.08em',
+    letterSpacing: '0.12em',
     textTransform: 'uppercase',
     marginBottom: 14,
     marginTop: 4,
@@ -152,26 +164,30 @@ const S = {
     letterSpacing: '0.04em',
   }),
   btn: {
-    padding: '8px 18px',
-    borderRadius: 8,
-    fontSize: 13,
-    fontWeight: 600,
+    fontFamily: FONT.sans,
+    padding: '9px 22px',
+    borderRadius: 30,
+    fontSize: 12.5,
+    fontWeight: 700,
     cursor: 'pointer',
     border: 'none',
-    background: C.pink,
+    background: `linear-gradient(135deg, ${C.pink}, #EE817E)`,
     color: '#fff',
-    letterSpacing: '0.02em',
+    letterSpacing: '0.06em',
+    textTransform: 'uppercase',
+    boxShadow: `0 4px 14px ${C.pink}40`,
   },
   btnGhost: {
-    padding: '8px 18px',
-    borderRadius: 8,
-    fontSize: 13,
+    fontFamily: FONT.sans,
+    padding: '9px 22px',
+    borderRadius: 30,
+    fontSize: 12.5,
     fontWeight: 500,
     cursor: 'pointer',
     border: `1px solid ${C.border}`,
     background: 'transparent',
     color: C.sub,
-    letterSpacing: '0.02em',
+    letterSpacing: '0.04em',
   },
   emptyState: {
     textAlign: 'center',
@@ -785,12 +801,26 @@ export default function App() {
 
   return (
     <div style={S.app}>
+      <style>{`
+        @font-face{font-family:'Gelica';src:url('/fonts/Gelica-Regular.otf') format('opentype');font-weight:400;font-style:normal}
+        @font-face{font-family:'Gelica';src:url('/fonts/Gelica-Italic.otf') format('opentype');font-weight:400;font-style:italic}
+        @font-face{font-family:'Gelica';src:url('/fonts/Gelica-Light.otf') format('opentype');font-weight:300;font-style:normal}
+        @font-face{font-family:'Gelica';src:url('/fonts/Gelica-Medium.otf') format('opentype');font-weight:500;font-style:normal}
+        @font-face{font-family:'Gelica';src:url('/fonts/Gelica-SemiBold.otf') format('opentype');font-weight:600;font-style:normal}
+        @font-face{font-family:'Gelica';src:url('/fonts/Gelica-Bold.otf') format('opentype');font-weight:700;font-style:normal}
+        @font-face{font-family:'MuseoSansRounded';src:url('/fonts/MuseoSansRounded100.otf') format('opentype');font-weight:100}
+        @font-face{font-family:'MuseoSansRounded';src:url('/fonts/MuseoSansRounded300.otf') format('opentype');font-weight:300}
+        @font-face{font-family:'MuseoSansRounded';src:url('/fonts/MuseoSansRounded500.otf') format('opentype');font-weight:500}
+        @font-face{font-family:'MuseoSansRounded';src:url('/fonts/MuseoSansRounded700.otf') format('opentype');font-weight:700}
+        *{box-sizing:border-box}
+        ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#F05380;border-radius:2px}
+      `}</style>
       {/* Header */}
       <div style={S.header}>
         <div style={S.logo}>
-          <div style={S.logoMark} />
+          <img src="/Heart_Pink.png" alt="Nectar" style={S.logoMark} />
           <div>
-            <div style={S.logoText}>NECTAR COMMAND</div>
+            <div style={S.logoText}>Nectar Command</div>
             <div style={S.logoSub}>Executive Intelligence</div>
           </div>
         </div>

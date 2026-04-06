@@ -86,7 +86,7 @@ async function fetchChannelPnL() {
 
   return [
     { name: 'Retail',           revenue: `$${retailData.revenue.toFixed(2)}`, cogs: `$${retailData.cogs.toFixed(2)}`, margin: retailData.revenue > 0 ? `${retailData.margin}%` : '—', adSpend: null,       net: `$${retailData.net.toFixed(2)}`, status: retailData.revenue > 0 && retailData.margin < 70 ? 'warn' : 'ok' },
-    { name: 'Online DTC',       revenue: `$${dtcData.revenue.toFixed(2)}`,    cogs: `$${dtcData.cogs.toFixed(2)}`,    margin: dtcData.revenue > 0 ? `${dtcData.margin}%` : '—',     adSpend: dtcAdSpend, net: `$${dtcData.net.toFixed(2)}`,    status: dtcData.revenue > 0 && dtcData.margin < 70 ? 'warn' : 'ok' },
+    { name: 'Online',       revenue: `$${dtcData.revenue.toFixed(2)}`,    cogs: `$${dtcData.cogs.toFixed(2)}`,    margin: dtcData.revenue > 0 ? `${dtcData.margin}%` : '—',     adSpend: dtcAdSpend, net: `$${dtcData.net.toFixed(2)}`,    status: dtcData.revenue > 0 && dtcData.margin < 70 ? 'warn' : 'ok' },
     { name: 'Amazon',           revenue: '$0',                                cogs: '$0',                             margin: '—',                                                    adSpend: '$0',  net: '$0',                            status: 'ok' },
     { name: 'Wholesale / B2B',  revenue: '$0',                                cogs: '$0',                             margin: '—',                                                    adSpend: null,  net: '$0',                            status: 'ok' },
     { name: 'Sublease Income',  revenue: '$0',                                cogs: '$0',                             margin: '—',                                                    adSpend: null,  net: '$0',                            status: 'ok' },

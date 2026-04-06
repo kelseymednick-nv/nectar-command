@@ -438,7 +438,7 @@ function GrowthIntelligence({ data, loading }) {
       <div style={S.row}>
         <StatCard label="Blended ROAS" value={paid?.blendedRoas} sub="Meta + TikTok + Google combined" color={parseFloat(paid?.blendedRoas) >= 3.5 ? C.green : C.red} />
         <StatCard label="Total Ad Spend" value={paid?.totalSpend} sub="Last 7 days" />
-        <StatCard label="Email RPR" value={email?.rpr} sub="Revenue per recipient" color={parseFloat(email?.rpr?.replace('$','')) >= 0.20 ? C.green : C.yellow} />
+        <StatCard label="Email Revenue Per Recipient" value={email?.rpr} sub="Revenue per recipient" color={parseFloat(email?.rpr?.replace('$','')) >= 0.20 ? C.green : C.yellow} />
         <StatCard label="Repeat Purchase Rate" value={retention?.repeatRate} sub={`Target: 25% · Gap: ${retention?.gapRevenue}`} color={parseFloat(retention?.repeatRate) >= 25 ? C.green : C.yellow} />
       </div>
 

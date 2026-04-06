@@ -75,15 +75,18 @@ async function fetchCashPosition() {
 // ─── P&L by channel via QuickBooks + each platform ───────────────────────────
 
 async function fetchChannelPnL() {
-  const [dtcData, retailData] = await Promise.all([
+  const [dtcData, retailData, adSpend] = await Promise.all([
     fetchDTCShopify(),
     fetchRetailShopify(),
+    fetchAdSpend(),
     // TODO: fetchAmazon(), fetchQuickBooks()
   ])
 
+  const dtcAdSpend = adSpend > 0 ? `$${adSpend.toFixed(2)}` : '$0'
+
   return [
-    { name: 'Retail',           revenue: `$${retailData.revenue.toFixed(2)}`, cogs: `$${retailData.cogs.toFixed(2)}`, margin: retailData.revenue > 0 ? `${retailData.margin}%` : '—', adSpend: null,  net: `$${retailData.net.toFixed(2)}`, status: retailData.revenue > 0 && retailData.margin < 70 ? 'warn' : 'ok' },
-    { name: 'Online DTC',       revenue: `$${dtcData.revenue.toFixed(2)}`,    cogs: `$${dtcData.cogs.toFixed(2)}`,    margin: dtcData.revenue > 0 ? `${dtcData.margin}%` : '—',     adSpend: '$0',  net: `$${dtcData.net.toFixed(2)}`,    status: dtcData.revenue > 0 && dtcData.margin < 70 ? 'warn' : 'ok' },
+    { name: 'Retail',           revenue: `$${retailData.revenue.toFixed(2)}`, cogs: `$${retailData.cogs.toFixed(2)}`, margin: retailData.revenue > 0 ? `${retailData.margin}%` : '—', adSpend: null,       net: `$${retailData.net.toFixed(2)}`, status: retailData.revenue > 0 && retailData.margin < 70 ? 'warn' : 'ok' },
+    { name: 'Online DTC',       revenue: `$${dtcData.revenue.toFixed(2)}`,    cogs: `$${dtcData.cogs.toFixed(2)}`,    margin: dtcData.revenue > 0 ? `${dtcData.margin}%` : '—',     adSpend: dtcAdSpend, net: `$${dtcData.net.toFixed(2)}`,    status: dtcData.revenue > 0 && dtcData.margin < 70 ? 'warn' : 'ok' },
     { name: 'Amazon',           revenue: '$0',                                cogs: '$0',                             margin: '—',                                                    adSpend: '$0',  net: '$0',                            status: 'ok' },
     { name: 'Wholesale / B2B',  revenue: '$0',                                cogs: '$0',                             margin: '—',                                                    adSpend: null,  net: '$0',                            status: 'ok' },
     { name: 'Sublease Income',  revenue: '$0',                                cogs: '$0',                             margin: '—',                                                    adSpend: null,  net: '$0',                            status: 'ok' },
@@ -220,6 +223,70 @@ async function fetchRetailShopify() {
   const margin = revenue > 0 ? parseFloat(((net / revenue) * 100).toFixed(1)) : 0
 
   return { revenue, cogs, net, margin, orders: orders.length }
+}
+
+// ─── Ad spend (Meta + Google) for today ──────────────────────────────────────
+
+async function fetchAdSpend() {
+  const today = new Date().toISOString().split('T')[0]
+  let total = 0
+
+  // Meta — today's spend
+  try {
+    const metaToken   = process.env.META_ACCESS_TOKEN
+    const metaAccount = process.env.META_AD_ACCOUNT_ID
+    if (metaToken && metaAccount) {
+      const resp = await fetch(
+        `https://graph.facebook.com/v19.0/act_${metaAccount}/insights?fields=spend&time_range={"since":"${today}","until":"${today}"}&access_token=${metaToken}`
+      ).then(r => r.json())
+      const spend = parseFloat(resp.data?.[0]?.spend || 0)
+      total += spend
+    }
+  } catch (err) {
+    console.warn('[profit-pulse] Meta ad spend fetch failed:', err.message)
+  }
+
+  // Google Ads — today's spend
+  try {
+    const developerToken  = process.env.GOOGLE_ADS_DEVELOPER_TOKEN
+    const clientId        = process.env.GOOGLE_ADS_CLIENT_ID
+    const clientSecret    = process.env.GOOGLE_ADS_CLIENT_SECRET
+    const refreshToken    = process.env.GOOGLE_ADS_REFRESH_TOKEN
+    const customerId      = process.env.GOOGLE_ADS_CUSTOMER_ID
+    const loginCustomerId = process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID
+
+    if (developerToken && clientId && clientSecret && refreshToken && customerId) {
+      const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken, grant_type: 'refresh_token' })
+      })
+      const tokenData = await tokenRes.json()
+      if (tokenData.access_token) {
+        const cid = customerId.replace(/-/g, '')
+        const cleanLoginId = loginCustomerId ? loginCustomerId.replace(/-/g, '') : null
+        const headers = {
+          'Authorization': `Bearer ${tokenData.access_token}`,
+          'developer-token': developerToken,
+          'Content-Type': 'application/json',
+          ...(cleanLoginId && cleanLoginId !== cid ? { 'login-customer-id': cleanLoginId } : {})
+        }
+        const gaqlBase = `https://googleads.googleapis.com/v20/customers/${cid}/googleAds:searchStream`
+        const r = await fetch(gaqlBase, {
+          method: 'POST', headers,
+          body: JSON.stringify({ query: `SELECT metrics.cost_micros FROM campaign WHERE segments.date = '${today}'` })
+        })
+        const data = await r.json()
+        const results = Array.isArray(data) ? data.flatMap(c => c.results || []) : (data[0]?.results || [])
+        const spend = results.reduce((s, row) => s + parseInt(row.metrics?.costMicros || 0), 0) / 1e6
+        total += spend
+      }
+    }
+  } catch (err) {
+    console.warn('[profit-pulse] Google ad spend fetch failed:', err.message)
+  }
+
+  return total
 }
 
 // ─── Receivables aging via QuickBooks ────────────────────────────────────────

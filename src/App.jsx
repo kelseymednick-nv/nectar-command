@@ -418,7 +418,7 @@ function StorePerformance({ data, loading }) {
                 </td>
                 <td style={S.td}>{store.revenue ?? '—'}</td>
                 <td style={S.td}>{store.atv ?? '—'}</td>
-                <td style={{ ...S.td, color: store.vsYesterday?.startsWith('+') ? C.green : C.red }}>
+                <td style={{ ...S.td, color: store.vsYesterday?.startsWith('-') ? C.red : store.vsYesterday ? C.green : C.sub }}>
                   {store.vsYesterday ?? '—'}
                 </td>
               </tr>

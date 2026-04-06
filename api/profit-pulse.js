@@ -75,17 +75,18 @@ async function fetchCashPosition() {
 // ─── P&L by channel via QuickBooks + each platform ───────────────────────────
 
 async function fetchChannelPnL() {
-  const [dtcData] = await Promise.all([
+  const [dtcData, retailData] = await Promise.all([
     fetchDTCShopify(),
-    // TODO: fetchRetailShopify(), fetchAmazon(), fetchQuickBooks()
+    fetchRetailShopify(),
+    // TODO: fetchAmazon(), fetchQuickBooks()
   ])
 
   return [
-    { name: 'Corporate Retail', revenue: '$0',                             cogs: '$0',                            margin: '—',                                                              adSpend: null,  net: '$0',                            status: 'ok' },
-    { name: 'Online DTC',       revenue: `$${dtcData.revenue.toFixed(2)}`, cogs: `$${dtcData.cogs.toFixed(2)}`,   margin: dtcData.revenue > 0 ? `${dtcData.margin}%` : '—',                adSpend: '$0',  net: `$${dtcData.net.toFixed(2)}`,    status: dtcData.revenue > 0 && dtcData.margin < 70 ? 'warn' : 'ok' },
-    { name: 'Amazon',           revenue: '$0',                             cogs: '$0',                            margin: '—',                                                              adSpend: '$0',  net: '$0',                            status: 'ok' },
-    { name: 'Wholesale / B2B',  revenue: '$0',                             cogs: '$0',                            margin: '—',                                                              adSpend: null,  net: '$0',                            status: 'ok' },
-    { name: 'Sublease Income',  revenue: '$0',                             cogs: '$0',                            margin: '—',                                                              adSpend: null,  net: '$0',                            status: 'ok' },
+    { name: 'Retail',           revenue: `$${retailData.revenue.toFixed(2)}`, cogs: `$${retailData.cogs.toFixed(2)}`, margin: retailData.revenue > 0 ? `${retailData.margin}%` : '—', adSpend: null,  net: `$${retailData.net.toFixed(2)}`, status: retailData.revenue > 0 && retailData.margin < 70 ? 'warn' : 'ok' },
+    { name: 'Online DTC',       revenue: `$${dtcData.revenue.toFixed(2)}`,    cogs: `$${dtcData.cogs.toFixed(2)}`,    margin: dtcData.revenue > 0 ? `${dtcData.margin}%` : '—',     adSpend: '$0',  net: `$${dtcData.net.toFixed(2)}`,    status: dtcData.revenue > 0 && dtcData.margin < 70 ? 'warn' : 'ok' },
+    { name: 'Amazon',           revenue: '$0',                                cogs: '$0',                             margin: '—',                                                    adSpend: '$0',  net: '$0',                            status: 'ok' },
+    { name: 'Wholesale / B2B',  revenue: '$0',                                cogs: '$0',                             margin: '—',                                                    adSpend: null,  net: '$0',                            status: 'ok' },
+    { name: 'Sublease Income',  revenue: '$0',                                cogs: '$0',                             margin: '—',                                                    adSpend: null,  net: '$0',                            status: 'ok' },
   ]
 }
 
@@ -165,6 +166,43 @@ async function fetchDTCShopify() {
 
   const resp = await fetch(url, { headers })
   if (!resp.ok) throw new Error(`DTC Shopify error ${resp.status}`)
+  const { orders = [] } = await resp.json()
+
+  let revenue = 0
+  let cogs    = 0
+
+  orders.forEach(order => {
+    revenue += parseFloat(order.total_price || 0)
+    ;(order.line_items || []).forEach(item => {
+      const itemCogs = SKU_COGS[item.sku] ?? 0
+      cogs += itemCogs * (item.quantity || 1)
+    })
+  })
+
+  const net    = revenue - cogs
+  const margin = revenue > 0 ? parseFloat(((net / revenue) * 100).toFixed(1)) : 0
+
+  return { revenue, cogs, net, margin, orders: orders.length }
+}
+
+// ─── Retail Shopify revenue + COGS ───────────────────────────────────────────
+
+async function fetchRetailShopify() {
+  const domain = process.env.SHOPIFY_RETAIL_DOMAIN
+  const token  = process.env.SHOPIFY_RETAIL_TOKEN
+
+  if (!domain || !token) {
+    console.warn('[profit-pulse] Retail Shopify env vars not set')
+    return { revenue: 0, cogs: 0, net: 0, margin: 0, orders: 0 }
+  }
+
+  const headers = { 'X-Shopify-Access-Token': token, 'Content-Type': 'application/json' }
+
+  const today = new Date().toISOString().split('T')[0]
+  const url = `https://${domain}/admin/api/2024-01/orders.json?status=any&financial_status=paid&created_at_min=${today}T00:00:00-08:00&created_at_max=${today}T23:59:59-08:00&limit=250`
+
+  const resp = await fetch(url, { headers })
+  if (!resp.ok) throw new Error(`Retail Shopify error ${resp.status}`)
   const { orders = [] } = await resp.json()
 
   let revenue = 0

@@ -183,6 +183,45 @@ async function fetchGoogleDirect() {
   }
 }
 
+// ─── Repeat purchase rate via Shopify DTC ────────────────────────────────────
+
+async function fetchRepeatRate() {
+  const domain = process.env.SHOPIFY_DTC_DOMAIN
+  const token  = process.env.SHOPIFY_DTC_TOKEN
+
+  if (!domain || !token) return null
+
+  const headers = { 'X-Shopify-Access-Token': token, 'Content-Type': 'application/json' }
+
+  // Pull last 90 days of paid orders (up to 250 — enough for a rolling rate)
+  const since = new Date(Date.now() - 90 * 864e5).toISOString().split('T')[0]
+  const url = `https://${domain}/admin/api/2024-01/orders.json?status=any&financial_status=paid&created_at_min=${since}T00:00:00-08:00&limit=250`
+
+  try {
+    const resp = await fetch(url, { headers })
+    if (!resp.ok) return null
+    const { orders = [] } = await resp.json()
+
+    if (orders.length === 0) return null
+
+    // Count orders per customer
+    const customerOrderCounts = {}
+    orders.forEach(order => {
+      const cid = order.customer?.id
+      if (!cid) return
+      customerOrderCounts[cid] = (customerOrderCounts[cid] || 0) + 1
+    })
+
+    const totalCustomers   = Object.keys(customerOrderCounts).length
+    const repeatCustomers  = Object.values(customerOrderCounts).filter(c => c >= 2).length
+
+    return totalCustomers > 0 ? (repeatCustomers / totalCustomers) * 100 : null
+  } catch (err) {
+    console.warn('[growth-intelligence] repeat rate fetch failed:', err.message)
+    return null
+  }
+}
+
 export default async function handler(req, res) {
   try {
     const studioBase   = process.env.STUDIO_BASE_URL
@@ -190,19 +229,15 @@ export default async function handler(req, res) {
     const metaToken    = process.env.META_ACCESS_TOKEN
     const metaAccount  = process.env.META_AD_ACCOUNT_ID
 
-    // Fetch all three channels in parallel — all called directly from Command
-    const [klaviyo, meta, google] = await Promise.all([
-      // Klaviyo — direct API call, no Studio proxy
+    // Fetch all channels + retention in parallel
+    const [klaviyo, meta, google, repeatRate] = await Promise.all([
       klaviyoKey ? fetchKlaviyoDirect(klaviyoKey) : null,
-
-      // Meta — direct API call
       fetchMetaDirect(metaToken, metaAccount),
-
-      // Google Ads — direct call, no Studio proxy
       fetchGoogleDirect(),
+      fetchRepeatRate(),
     ])
 
-    const result = summarizeGrowth({ klaviyo, meta, google })
+    const result = summarizeGrowth({ klaviyo, meta, google, repeatRate })
     res.status(200).json(result)
   } catch (err) {
     console.error('[growth-intelligence]', err)
@@ -212,7 +247,7 @@ export default async function handler(req, res) {
 
 // ─── Map Studio response shapes → Command format ──────────────────────────────
 
-function summarizeGrowth({ klaviyo, meta, google }) {
+function summarizeGrowth({ klaviyo, meta, google, repeatRate }) {
 
   // ── Email (Klaviyo) ────────────────────────────────────────────────────────
   let email = { openRate: null, clickRate: null, rpr: null, unsubRate: null }
@@ -301,7 +336,7 @@ function summarizeGrowth({ klaviyo, meta, google }) {
 
   // ── Retention ──────────────────────────────────────────────────────────────
   const retention = {
-    repeatRate: null,
+    repeatRate: repeatRate != null ? `${repeatRate.toFixed(1)}%` : null,
     gapRevenue: '$3.2M',
     aov:        null,
   }

@@ -340,6 +340,26 @@ function ProfitPulse({ data, loading }) {
         </table>
       </div>
 
+      {/* Blended Contribution Margin callout */}
+      {channels && (() => {
+        const totalRevenue = channels.reduce((s, ch) => s + parseFloat(ch.revenue?.replace(/[$,]/g,'') || 0), 0)
+        const totalCogs    = channels.reduce((s, ch) => s + parseFloat(ch.cogs?.replace(/[$,]/g,'') || 0), 0)
+        const totalAd      = channels.reduce((s, ch) => s + parseFloat(ch.adSpend?.replace(/[$,]/g,'') || 0), 0)
+        const contrib      = totalRevenue - totalCogs - totalAd
+        const contribPct   = totalRevenue > 0 ? ((contrib / totalRevenue) * 100).toFixed(1) : null
+        if (!contribPct) return null
+        return (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: C.surface, border: `1px solid ${C.border}`, borderLeft: `3px solid ${C.pink}`, borderRadius: 10, padding: '12px 20px', marginBottom: 16 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: C.sub, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Blended Contribution Margin</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
+              <span style={{ fontSize: 12, color: C.sub }}>Ad Spend <strong style={{ color: C.text }}>${totalAd.toFixed(2)}</strong></span>
+              <span style={{ fontSize: 12, color: C.sub }}>Margin <strong style={{ color: contribPct >= 50 ? C.green : C.yellow }}>{contribPct}%</strong></span>
+              <span style={{ fontSize: 16, fontWeight: 700, color: contrib >= 0 ? C.green : C.red }}>${contrib.toFixed(2)}</span>
+            </div>
+          </div>
+        )
+      })()}
+
       {/* Receivables aging */}
       <SectionTitle>Receivables Aging</SectionTitle>
       <div style={S.card}>

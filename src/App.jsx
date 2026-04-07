@@ -794,14 +794,228 @@ function AgentSummaryRow({ summary }) {
   )
 }
 
+// ─── Tab: Opportunities ───────────────────────────────────────────────────────
+
+const OPP_TYPES  = ['Brand Deal', 'Wholesale / Retail', 'Partnership', 'Press / Media', 'Grant', 'Speaking / Event', 'Other']
+const OPP_STAGES = ['Prospect', 'In Conversation', 'Proposal Sent', 'Negotiating', 'Won', 'Passed']
+
+const stageColor = (s) => ({
+  'Prospect':       C.sub,
+  'In Conversation':C.blue,
+  'Proposal Sent':  C.yellow,
+  'Negotiating':    C.pink,
+  'Won':            C.green,
+  'Passed':         C.red,
+}[s] || C.sub)
+
+const BLANK = { name: '', type: OPP_TYPES[0], stage: 'Prospect', value: '', owner: '', notes: '' }
+
+function Opportunities() {
+  const stored = () => {
+    try { return JSON.parse(localStorage.getItem('ncmd_opportunities') || '[]') } catch { return [] }
+  }
+  const [items, setItems]   = useState(stored)
+  const [form, setForm]     = useState(null)   // null = closed, BLANK = new, {...} = editing
+  const [editId, setEditId] = useState(null)
+
+  const save = (next) => {
+    setItems(next)
+    localStorage.setItem('ncmd_opportunities', JSON.stringify(next))
+  }
+
+  const openNew  = () => { setForm({ ...BLANK }); setEditId(null) }
+  const openEdit = (item) => { setForm({ ...item }); setEditId(item.id) }
+  const closeForm= () => { setForm(null); setEditId(null) }
+
+  const submit = () => {
+    if (!form.name.trim()) return
+    if (editId) {
+      save(items.map(i => i.id === editId ? { ...form, id: editId } : i))
+    } else {
+      save([...items, { ...form, id: Date.now() }])
+    }
+    closeForm()
+  }
+
+  const remove = (id) => save(items.filter(i => i.id !== id))
+
+  const inputStyle = {
+    fontFamily: FONT.sans,
+    background: '#0F1117',
+    border: `1px solid ${C.border}`,
+    borderRadius: 8,
+    color: C.text,
+    fontSize: 13,
+    padding: '8px 12px',
+    width: '100%',
+    outline: 'none',
+  }
+  const labelStyle = {
+    fontSize: 10.5,
+    fontWeight: 700,
+    color: C.sub,
+    letterSpacing: '0.1em',
+    textTransform: 'uppercase',
+    marginBottom: 6,
+    display: 'block',
+  }
+
+  // sort: Won/Passed last, then by id desc
+  const sorted = [...items].sort((a, b) => {
+    const rank = (s) => s === 'Won' ? 10 : s === 'Passed' ? 11 : OPP_STAGES.indexOf(s)
+    return rank(a.stage) - rank(b.stage) || b.id - a.id
+  })
+
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+        <div style={S.sectionTitle}>Pipeline & Opportunities</div>
+        <button style={S.btn} onClick={openNew}>+ Add Opportunity</button>
+      </div>
+
+      {/* Add / Edit form */}
+      {form && (
+        <div style={{
+          ...S.card,
+          marginBottom: 24,
+          borderLeft: `3px solid ${C.pink}`,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 16,
+        }}>
+          <div style={{ fontFamily: FONT.serif, fontSize: 15, fontWeight: 600, color: C.text, marginBottom: 4 }}>
+            {editId ? 'Edit Opportunity' : 'New Opportunity'}
+          </div>
+
+          {/* Row 1 */}
+          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 14 }}>
+            <div>
+              <label style={labelStyle}>Opportunity Name *</label>
+              <input style={inputStyle} placeholder="e.g. Brand deal with Sephora" value={form.name}
+                onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+            </div>
+            <div>
+              <label style={labelStyle}>Type</label>
+              <select style={inputStyle} value={form.type}
+                onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>
+                {OPP_TYPES.map(t => <option key={t}>{t}</option>)}
+              </select>
+            </div>
+            <div>
+              <label style={labelStyle}>Stage</label>
+              <select style={inputStyle} value={form.stage}
+                onChange={e => setForm(f => ({ ...f, stage: e.target.value }))}>
+                {OPP_STAGES.map(s => <option key={s}>{s}</option>)}
+              </select>
+            </div>
+          </div>
+
+          {/* Row 2 */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: 14 }}>
+            <div>
+              <label style={labelStyle}>Est. Value</label>
+              <input style={inputStyle} placeholder="e.g. $5,000 / mo" value={form.value}
+                onChange={e => setForm(f => ({ ...f, value: e.target.value }))} />
+            </div>
+            <div>
+              <label style={labelStyle}>Owner</label>
+              <input style={inputStyle} placeholder="Kelsey / Tom" value={form.owner}
+                onChange={e => setForm(f => ({ ...f, owner: e.target.value }))} />
+            </div>
+            <div>
+              <label style={labelStyle}>Notes</label>
+              <input style={inputStyle} placeholder="Context, next steps, timing…" value={form.notes}
+                onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+            <button style={S.btnGhost} onClick={closeForm}>Cancel</button>
+            <button style={S.btn} onClick={submit}>{editId ? 'Save Changes' : 'Add to Pipeline'}</button>
+          </div>
+        </div>
+      )}
+
+      {/* Empty state */}
+      {sorted.length === 0 && !form && (
+        <div style={S.emptyState}>
+          No opportunities yet — hit <strong>+ Add Opportunity</strong> to start tracking deals and partnerships.
+        </div>
+      )}
+
+      {/* Table */}
+      {sorted.length > 0 && (
+        <div style={S.card}>
+          <table style={S.table}>
+            <thead>
+              <tr>
+                <th style={S.th}>Opportunity</th>
+                <th style={S.th}>Type</th>
+                <th style={S.th}>Stage</th>
+                <th style={S.th}>Est. Value</th>
+                <th style={S.th}>Owner</th>
+                <th style={S.th}>Notes</th>
+                <th style={S.th}></th>
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map(item => (
+                <tr key={item.id}>
+                  <td style={{ ...S.td, fontWeight: 600 }}>{item.name}</td>
+                  <td style={{ ...S.td, color: C.sub }}>{item.type}</td>
+                  <td style={S.td}>
+                    <span style={S.badge(stageColor(item.stage))}>{item.stage}</span>
+                  </td>
+                  <td style={{ ...S.td, fontFamily: FONT.serif }}>{item.value || '—'}</td>
+                  <td style={{ ...S.td, color: C.sub }}>{item.owner || '—'}</td>
+                  <td style={{ ...S.td, color: C.sub, maxWidth: 280, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {item.notes || '—'}
+                  </td>
+                  <td style={{ ...S.td, whiteSpace: 'nowrap' }}>
+                    <button onClick={() => openEdit(item)}
+                      style={{ background: 'none', border: 'none', color: C.blue, cursor: 'pointer', fontSize: 12, fontFamily: FONT.sans, fontWeight: 600, marginRight: 12 }}>
+                      Edit
+                    </button>
+                    <button onClick={() => remove(item.id)}
+                      style={{ background: 'none', border: 'none', color: C.red, cursor: 'pointer', fontSize: 12, fontFamily: FONT.sans, fontWeight: 600 }}>
+                      Remove
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Summary strip */}
+      {sorted.length > 0 && (
+        <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
+          {['In Conversation', 'Proposal Sent', 'Negotiating', 'Won'].map(s => {
+            const count = items.filter(i => i.stage === s).length
+            if (!count) return null
+            return (
+              <div key={s} style={{ ...S.card, flex: 'none', padding: '12px 20px', borderLeft: `3px solid ${stageColor(s)}` }}>
+                <div style={{ ...S.cardLabel, marginBottom: 4 }}>{s}</div>
+                <div style={{ fontFamily: FONT.serif, fontSize: 22, fontWeight: 600, color: stageColor(s) }}>{count}</div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ─── App shell ────────────────────────────────────────────────────────────────
 
 const TABS = [
-  { id: 'profit',     label: 'Profit Pulse' },
-  { id: 'stores',     label: 'Store Performance' },
-  { id: 'growth',     label: 'Growth Intelligence' },
-  { id: 'compliance', label: 'Compliance + Admin' },
-  { id: 'briefer',    label: 'Decision Briefer' },
+  { id: 'profit',        label: 'Profit Pulse' },
+  { id: 'stores',        label: 'Store Performance' },
+  { id: 'growth',        label: 'Growth Intelligence' },
+  { id: 'compliance',    label: 'Compliance + Admin' },
+  { id: 'opportunities', label: 'Opportunities' },
+  { id: 'briefer',       label: 'Decision Briefer' },
 ]
 
 export default function App() {
@@ -900,11 +1114,12 @@ export default function App() {
 
       {/* Body */}
       <div style={S.body}>
-        {tab === 'profit'     && <ProfitPulse      data={data.profit}     loading={loading} />}
-        {tab === 'stores'     && <StorePerformance data={data.stores}     loading={loading} />}
-        {tab === 'growth'     && <GrowthIntelligence data={data.growth}   loading={loading} />}
-        {tab === 'compliance' && <ComplianceAdmin  data={data.compliance} loading={loading} />}
-        {tab === 'briefer'    && <DecisionBriefer  data={data.briefer}    loading={loading} lastRun={lastRun} />}
+        {tab === 'profit'        && <ProfitPulse        data={data.profit}     loading={loading} />}
+        {tab === 'stores'        && <StorePerformance   data={data.stores}     loading={loading} />}
+        {tab === 'growth'        && <GrowthIntelligence data={data.growth}     loading={loading} />}
+        {tab === 'compliance'    && <ComplianceAdmin     data={data.compliance} loading={loading} />}
+        {tab === 'opportunities' && <Opportunities />}
+        {tab === 'briefer'       && <DecisionBriefer    data={data.briefer}    loading={loading} lastRun={lastRun} />}
       </div>
     </div>
   )

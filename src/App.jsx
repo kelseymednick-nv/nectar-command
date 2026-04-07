@@ -287,7 +287,7 @@ function ProfitPulse({ data, loading }) {
               <th style={S.th}>COGS</th>
               <th style={S.th}>Gross Margin</th>
               <th style={S.th}>Ad Spend</th>
-              <th style={S.th}>Net</th>
+              <th style={S.th}>Gross Profit</th>
               <th style={S.th}>Status</th>
             </tr>
           </thead>
@@ -297,7 +297,7 @@ function ProfitPulse({ data, loading }) {
                 <td style={S.td}><strong>{ch.name}</strong></td>
                 <td style={S.td}>{ch.revenue}</td>
                 <td style={S.td}>{ch.cogs}</td>
-                <td style={{ ...S.td, color: parseFloat(ch.margin) >= 70 ? C.green : C.red }}>
+                <td style={{ ...S.td, color: parseFloat(ch.margin) >= 70 ? C.green : ch.margin === '—' ? C.sub : C.red }}>
                   {ch.margin}
                 </td>
                 <td style={S.td}>{ch.adSpend || '—'}</td>
@@ -309,6 +309,29 @@ function ProfitPulse({ data, loading }) {
                 </td>
               </tr>
             ))}
+            {/* Contribution Margin summary row */}
+            {channels && (() => {
+              const totalRevenue = channels.reduce((s, ch) => s + parseFloat(ch.revenue?.replace(/[$,]/g,'') || 0), 0)
+              const totalCogs    = channels.reduce((s, ch) => s + parseFloat(ch.cogs?.replace(/[$,]/g,'') || 0), 0)
+              const totalAd      = channels.reduce((s, ch) => s + parseFloat(ch.adSpend?.replace(/[$,]/g,'') || 0), 0)
+              const contribMargin = totalRevenue - totalCogs - totalAd
+              const contribPct    = totalRevenue > 0 ? ((contribMargin / totalRevenue) * 100).toFixed(1) : null
+              return (
+                <tr style={{ borderTop: `2px solid ${C.border}` }}>
+                  <td style={{ ...S.td, fontWeight: 700, color: C.text }}>Contribution Margin</td>
+                  <td style={{ ...S.td, color: C.sub }}>—</td>
+                  <td style={{ ...S.td, color: C.sub }}>—</td>
+                  <td style={{ ...S.td, color: contribPct >= 50 ? C.green : C.yellow }}>
+                    {contribPct ? `${contribPct}%` : '—'}
+                  </td>
+                  <td style={{ ...S.td, color: C.sub }}>${totalAd.toFixed(2)}</td>
+                  <td style={{ ...S.td, fontWeight: 700, color: contribMargin >= 0 ? C.green : C.red }}>
+                    ${contribMargin.toFixed(2)}
+                  </td>
+                  <td style={S.td}>—</td>
+                </tr>
+              )
+            })()}
           </tbody>
         </table>
       </div>

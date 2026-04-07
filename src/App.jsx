@@ -292,46 +292,50 @@ function ProfitPulse({ data, loading }) {
             </tr>
           </thead>
           <tbody>
-            {channels?.map((ch) => (
-              <tr key={ch.name}>
-                <td style={S.td}><strong>{ch.name}</strong></td>
-                <td style={S.td}>{ch.revenue}</td>
-                <td style={S.td}>{ch.cogs}</td>
-                <td style={{ ...S.td, color: parseFloat(ch.margin) >= 70 ? C.green : ch.margin === '—' ? C.sub : C.red }}>
-                  {ch.margin}
-                </td>
-                <td style={S.td}>{ch.adSpend || '—'}</td>
-                <td style={S.td}>{ch.net}</td>
-                <td style={S.td}>
-                  <span style={S.badge(ch.status === 'ok' ? C.green : ch.status === 'warn' ? C.yellow : C.red)}>
-                    {ch.status}
-                  </span>
-                </td>
-              </tr>
-            ))}
-            {/* Contribution Margin summary row */}
-            {channels && (() => {
-              const totalRevenue = channels.reduce((s, ch) => s + parseFloat(ch.revenue?.replace(/[$,]/g,'') || 0), 0)
-              const totalCogs    = channels.reduce((s, ch) => s + parseFloat(ch.cogs?.replace(/[$,]/g,'') || 0), 0)
-              const totalAd      = channels.reduce((s, ch) => s + parseFloat(ch.adSpend?.replace(/[$,]/g,'') || 0), 0)
-              const contribMargin = totalRevenue - totalCogs - totalAd
-              const contribPct    = totalRevenue > 0 ? ((contribMargin / totalRevenue) * 100).toFixed(1) : null
+            {channels?.map((ch) => {
+              const isOnline = ch.name === 'Online'
+              const adSpendVal = parseFloat(ch.adSpend?.replace(/[$,]/g,'') || 0)
+              const grossProfitVal = parseFloat(ch.net?.replace(/[$,]/g,'') || 0)
+              const contribVal = grossProfitVal - adSpendVal
+              const revenueVal = parseFloat(ch.revenue?.replace(/[$,]/g,'') || 0)
+              const contribPct = revenueVal > 0 ? ((contribVal / revenueVal) * 100).toFixed(1) : null
               return (
-                <tr style={{ borderTop: `2px solid ${C.border}` }}>
-                  <td style={{ ...S.td, fontWeight: 700, color: C.text }}>Contribution Margin</td>
-                  <td style={{ ...S.td, color: C.sub }}>—</td>
-                  <td style={{ ...S.td, color: C.sub }}>—</td>
-                  <td style={{ ...S.td, color: contribPct >= 50 ? C.green : C.yellow }}>
-                    {contribPct ? `${contribPct}%` : '—'}
-                  </td>
-                  <td style={{ ...S.td, color: C.sub }}>${totalAd.toFixed(2)}</td>
-                  <td style={{ ...S.td, fontWeight: 700, color: contribMargin >= 0 ? C.green : C.red }}>
-                    ${contribMargin.toFixed(2)}
-                  </td>
-                  <td style={S.td}>—</td>
-                </tr>
+                <>
+                  <tr key={ch.name}>
+                    <td style={S.td}><strong>{ch.name}</strong></td>
+                    <td style={S.td}>{ch.revenue}</td>
+                    <td style={S.td}>{ch.cogs}</td>
+                    <td style={{ ...S.td, color: parseFloat(ch.margin) >= 70 ? C.green : ch.margin === '—' ? C.sub : C.red }}>
+                      {ch.margin}
+                    </td>
+                    <td style={S.td}>{ch.adSpend || '—'}</td>
+                    <td style={S.td}>{ch.net}</td>
+                    <td style={S.td}>
+                      <span style={S.badge(ch.status === 'ok' ? C.green : ch.status === 'warn' ? C.yellow : C.red)}>
+                        {ch.status}
+                      </span>
+                    </td>
+                  </tr>
+                  {isOnline && adSpendVal > 0 && (
+                    <tr key="contrib" style={{ background: C.bg }}>
+                      <td style={{ ...S.td, paddingLeft: 28, fontSize: 11.5, color: C.sub, borderLeft: `2px solid ${C.pink}`, fontStyle: 'italic' }}>
+                        ↳ After Ad Spend
+                      </td>
+                      <td style={{ ...S.td, fontSize: 11.5, color: C.sub }}>—</td>
+                      <td style={{ ...S.td, fontSize: 11.5, color: C.sub }}>—</td>
+                      <td style={{ ...S.td, fontSize: 11.5, color: contribPct >= 50 ? C.green : C.yellow }}>
+                        {contribPct ? `${contribPct}%` : '—'}
+                      </td>
+                      <td style={{ ...S.td, fontSize: 11.5, color: C.sub }}>—</td>
+                      <td style={{ ...S.td, fontSize: 11.5, fontWeight: 700, color: contribVal >= 0 ? C.green : C.red }}>
+                        ${contribVal.toFixed(2)}
+                      </td>
+                      <td style={{ ...S.td, fontSize: 11.5, color: C.sub }}>—</td>
+                    </tr>
+                  )}
+                </>
               )
-            })()}
+            })}
           </tbody>
         </table>
       </div>

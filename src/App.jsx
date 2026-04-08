@@ -269,7 +269,7 @@ function ProfitPulse({ data, loading }) {
     <div>
       {/* Cash position */}
       <SectionTitle>Cash Position</SectionTitle>
-      <div style={S.row} className="ncmd-row">
+      <div style={S.row}>
         <StatCard label="Total Cash" value={cash?.total} sub="Bank + Amex combined" color={C.green} />
         <StatCard label="Operating Account" value={cash?.bank} sub="Primary checking" />
         <StatCard label="American Express" value={cash?.amex} sub="Business card balance" />
@@ -278,7 +278,7 @@ function ProfitPulse({ data, loading }) {
 
       {/* P&L by channel */}
       <SectionTitle>Daily P&L by Channel</SectionTitle>
-      <div style={S.card} className="ncmd-table-wrap">
+      <div style={S.card}>
         <table style={S.table}>
           <thead>
             <tr>
@@ -349,9 +349,9 @@ function ProfitPulse({ data, loading }) {
         const contribPct   = totalRevenue > 0 ? ((contrib / totalRevenue) * 100).toFixed(1) : null
         if (!contribPct) return null
         return (
-          <div className="ncmd-cm-callout" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: C.surface, border: `1px solid ${C.border}`, borderLeft: `3px solid ${C.pink}`, borderRadius: 10, padding: '12px 20px', marginBottom: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: C.surface, border: `1px solid ${C.border}`, borderLeft: `3px solid ${C.pink}`, borderRadius: 10, padding: '12px 20px', marginBottom: 16 }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: C.sub, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Blended Contribution Margin</div>
-            <div className="ncmd-cm-right" style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
               <span style={{ fontSize: 12, color: C.sub }}>Ad Spend <strong style={{ color: C.text }}>${totalAd.toFixed(2)}</strong></span>
               <span style={{ fontSize: 12, color: C.sub }}>Margin <strong style={{ color: contribPct >= 50 ? C.green : C.yellow }}>{contribPct}%</strong></span>
               <span style={{ fontSize: 16, fontWeight: 700, color: contrib >= 0 ? C.green : C.red }}>${contrib.toFixed(2)}</span>
@@ -362,7 +362,7 @@ function ProfitPulse({ data, loading }) {
 
       {/* Receivables aging */}
       <SectionTitle>Receivables Aging</SectionTitle>
-      <div style={S.card} className="ncmd-table-wrap">
+      <div style={S.card}>
         <table style={S.table}>
           <thead>
             <tr>
@@ -427,7 +427,7 @@ function StorePerformance({ data, loading }) {
 
   return (
     <div>
-      <div style={S.row} className="ncmd-row">
+      <div style={S.row}>
         <StatCard label="Best Conversion" value={topStore?.name} sub={topStore?.conversion} color={C.green} />
         <StatCard label="Needs Attention" value={bottomStore?.name} sub={bottomStore?.conversion} color={C.red} />
         <StatCard label="Total Foot Traffic Today" value={data.totalTraffic} sub="All 6 locations combined" />
@@ -435,7 +435,7 @@ function StorePerformance({ data, loading }) {
       </div>
 
       <SectionTitle>Location Breakdown</SectionTitle>
-      <div style={S.card} className="ncmd-table-wrap">
+      <div style={S.card}>
         <table style={S.table}>
           <thead>
             <tr>
@@ -498,7 +498,7 @@ function GrowthIntelligence({ data, loading }) {
 
   return (
     <div>
-      <div style={S.row} className="ncmd-row">
+      <div style={S.row}>
         <StatCard label="Blended ROAS" value={paid?.blendedRoas} sub="Meta + TikTok + Google combined" color={parseFloat(paid?.blendedRoas) >= 3.5 ? C.green : C.red} />
         <StatCard label="Total Ad Spend" value={paid?.totalSpend} sub="Last 7 days" />
         <StatCard label="Email Revenue Per Recipient" value={email?.rpr} sub="Revenue per recipient" color={parseFloat(email?.rpr?.replace('$','')) >= 0.20 ? C.green : C.yellow} />
@@ -506,7 +506,7 @@ function GrowthIntelligence({ data, loading }) {
       </div>
 
       <SectionTitle>Paid Channels</SectionTitle>
-      <div style={S.card} className="ncmd-table-wrap">
+      <div style={S.card}>
         <table style={S.table}>
           <thead>
             <tr>
@@ -540,7 +540,7 @@ function GrowthIntelligence({ data, loading }) {
       </div>
 
       <SectionTitle>Email & SMS Performance</SectionTitle>
-      <div style={S.row} className="ncmd-row">
+      <div style={S.row}>
         <StatCard label="Open Rate" value={email?.openRate} sub="Floor: 55% · Target: 65%+" color={parseFloat(email?.openRate) >= 65 ? C.green : parseFloat(email?.openRate) >= 55 ? C.yellow : C.red} />
         <StatCard label="Click Rate" value={email?.clickRate} sub="Floor: 1.5% · Target: 3%+" color={parseFloat(email?.clickRate) >= 3 ? C.green : parseFloat(email?.clickRate) >= 1.5 ? C.yellow : C.red} />
         <StatCard label="Revenue Per Recipient" value={email?.rpr} sub="Floor: $0.08 · Target: $0.20+" />
@@ -583,7 +583,7 @@ function ComplianceAdmin({ data, loading }) {
       )}
 
       <SectionTitle>Sublease Calendar</SectionTitle>
-      <div style={S.card} className="ncmd-table-wrap">
+      <div style={S.card}>
         <table style={S.table}>
           <thead>
             <tr>
@@ -615,7 +615,7 @@ function ComplianceAdmin({ data, loading }) {
       </div>
 
       <SectionTitle>Partner Actions Required</SectionTitle>
-      <div style={S.card} className="ncmd-table-wrap">
+      <div style={S.card}>
         <table style={S.table}>
           <thead>
             <tr>
@@ -642,7 +642,7 @@ function ComplianceAdmin({ data, loading }) {
       </div>
 
       <SectionTitle>Audit Obligations</SectionTitle>
-      <div style={S.card} className="ncmd-table-wrap">
+      <div style={S.card}>
         <table style={S.table}>
           <thead>
             <tr>
@@ -701,7 +701,7 @@ function DecisionBriefer({ data, loading, lastRun }) {
 
       {/* Key metrics */}
       <SectionTitle>Key Metrics</SectionTitle>
-      <div style={S.row} className="ncmd-row">
+      <div style={S.row}>
         {keyMetrics?.map((m) => (
           <StatCard
             key={m.label}
@@ -868,7 +868,7 @@ function Opportunities() {
 
   return (
     <div>
-      <div className="ncmd-opp-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
         <div style={S.sectionTitle}>Pipeline & Opportunities</div>
         <button style={S.btn} onClick={openNew}>+ Add Opportunity</button>
       </div>
@@ -888,7 +888,7 @@ function Opportunities() {
           </div>
 
           {/* Row 1 */}
-          <div className="ncmd-grid-a" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 14 }}>
             <div>
               <label style={labelStyle}>Opportunity Name *</label>
               <input style={inputStyle} placeholder="e.g. Brand deal with Sephora" value={form.name}
@@ -911,7 +911,7 @@ function Opportunities() {
           </div>
 
           {/* Row 2 */}
-          <div className="ncmd-grid-b" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: 14 }}>
             <div>
               <label style={labelStyle}>Est. Value</label>
               <input style={inputStyle} placeholder="e.g. $5,000 / mo" value={form.value}
@@ -945,7 +945,7 @@ function Opportunities() {
 
       {/* Table */}
       {sorted.length > 0 && (
-        <div style={S.card} className="ncmd-table-wrap">
+        <div style={S.card}>
           <table style={S.table}>
             <thead>
               <tr>
@@ -990,7 +990,7 @@ function Opportunities() {
 
       {/* Summary strip */}
       {sorted.length > 0 && (
-        <div className="ncmd-opp-summary" style={{ display: 'flex', gap: 12, marginTop: 16 }}>
+        <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
           {['In Conversation', 'Proposal Sent', 'Negotiating', 'Won'].map(s => {
             const count = items.filter(i => i.stage === s).length
             if (!count) return null
@@ -1075,25 +1075,9 @@ export default function App() {
         @font-face{font-family:'MuseoSansRounded';src:url('/fonts/MuseoSansRounded700.otf') format('opentype');font-weight:700}
         *{box-sizing:border-box}
         ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#F05380;border-radius:2px}
-        .ncmd-nav{overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
-        .ncmd-nav button{flex-shrink:0}
-        .ncmd-row{display:flex}
-        .ncmd-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-        @media(max-width:700px){
-          .ncmd-header{flex-wrap:wrap;gap:10px;height:auto!important;padding:14px 16px!important}
-          .ncmd-body{padding:16px!important}
-          .ncmd-row{flex-direction:column!important;gap:0!important}
-          .ncmd-row>*{margin-bottom:12px}
-          .ncmd-cm-callout{flex-direction:column!important;align-items:flex-start!important;gap:10px!important}
-          .ncmd-cm-right{flex-direction:column!important;align-items:flex-start!important;gap:6px!important}
-          .ncmd-opp-header{flex-direction:column!important;align-items:flex-start!important;gap:10px!important}
-          .ncmd-opp-summary{flex-wrap:wrap!important}
-          .ncmd-grid-a{grid-template-columns:1fr!important}
-          .ncmd-grid-b{grid-template-columns:1fr!important}
-        }
       `}</style>
       {/* Header */}
-      <div style={S.header} className="ncmd-header">
+      <div style={S.header}>
         <div style={S.logo}>
           <img src="/Heart_Pink.png" alt="Nectar" style={S.logoMark} />
           <div>
@@ -1116,7 +1100,7 @@ export default function App() {
       </div>
 
       {/* Navigation */}
-      <div style={S.nav} className="ncmd-nav">
+      <div style={S.nav}>
         {TABS.map(t => (
           <button
             key={t.id}
@@ -1129,7 +1113,7 @@ export default function App() {
       </div>
 
       {/* Body */}
-      <div style={S.body} className="ncmd-body">
+      <div style={S.body}>
         {tab === 'profit'        && <ProfitPulse        data={data.profit}     loading={loading} />}
         {tab === 'stores'        && <StorePerformance   data={data.stores}     loading={loading} />}
         {tab === 'growth'        && <GrowthIntelligence data={data.growth}     loading={loading} />}

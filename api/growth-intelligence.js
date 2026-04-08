@@ -160,8 +160,8 @@ async function fetchGoogleDirect() {
     }
 
     const now = new Date()
-    const until = now.toISOString().split('T')[0]
-    const since = new Date(now - 7 * 864e5).toISOString().split('T')[0]
+    const until = now.toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' })
+    const since = new Date(now - 7 * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' })
 
     const summaryResults = await query(`
       SELECT metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.clicks, metrics.impressions, metrics.ctr
@@ -194,7 +194,7 @@ async function fetchRepeatRate() {
   const headers = { 'X-Shopify-Access-Token': token, 'Content-Type': 'application/json' }
 
   // Pull last 90 days of paid orders (up to 250 — enough for a rolling rate)
-  const since = new Date(Date.now() - 90 * 864e5).toISOString().split('T')[0]
+  const since = new Date(Date.now() - 90 * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' })
   const url = `https://${domain}/admin/api/2024-01/orders.json?status=any&financial_status=paid&created_at_min=${since}T00:00:00-08:00&limit=250`
 
   try {

@@ -26,7 +26,7 @@ const CONVERSION_TARGET = 20 // % — healthy benchmark
 
 export default async function handler(req, res) {
   try {
-    const today = new Date().toISOString().split('T')[0]
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' })
 
     const [trafficData, shopifyData] = await Promise.all([
       fetchTrafficData(today),
@@ -112,10 +112,10 @@ async function fetchRetailShopifyData(date) {
 
   const headers = { 'X-Shopify-Access-Token': token }
 
-  // Yesterday string for comparison
-  const yDate = new Date(date)
-  yDate.setDate(yDate.getDate() - 1)
-  const yesterday = yDate.toISOString().split('T')[0]
+  // Yesterday string for comparison (keep in Pacific time)
+  const [y, m, d] = date.split('-').map(Number)
+  const yDate = new Date(Date.UTC(y, m - 1, d - 1))
+  const yesterday = yDate.toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' })
 
   // Fetch locations + today's orders + yesterday's orders in parallel
   const [locResp, todayResp, yestResp] = await Promise.all([

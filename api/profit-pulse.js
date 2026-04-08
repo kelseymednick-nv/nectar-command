@@ -165,7 +165,7 @@ async function fetchDTCShopify() {
   const headers = { 'X-Shopify-Access-Token': token, 'Content-Type': 'application/json' }
 
   const today = new Date().toISOString().split('T')[0]
-  const url = `https://${domain}/admin/api/2025-01/orders.json?status=any&financial_status=paid&created_at_min=${today}T00:00:00-08:00&created_at_max=${today}T23:59:59-08:00&limit=250`
+  const url = `https://${domain}/admin/api/2024-01/orders.json?status=any&financial_status=paid&created_at_min=${today}T00:00:00-08:00&created_at_max=${today}T23:59:59-08:00&limit=250`
 
   const resp = await fetch(url, { headers })
   if (!resp.ok) throw new Error(`DTC Shopify error ${resp.status}`)
@@ -202,7 +202,7 @@ async function fetchRetailShopify() {
   const headers = { 'X-Shopify-Access-Token': token, 'Content-Type': 'application/json' }
 
   const today = new Date().toISOString().split('T')[0]
-  const url = `https://${domain}/admin/api/2025-01/orders.json?status=any&financial_status=paid&created_at_min=${today}T00:00:00-08:00&created_at_max=${today}T23:59:59-08:00&limit=250`
+  const url = `https://${domain}/admin/api/2024-01/orders.json?status=any&financial_status=paid&created_at_min=${today}T00:00:00-08:00&created_at_max=${today}T23:59:59-08:00&limit=250`
 
   const resp = await fetch(url, { headers })
   if (!resp.ok) throw new Error(`Retail Shopify error ${resp.status}`)

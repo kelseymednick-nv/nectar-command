@@ -110,11 +110,6 @@ async function fetchRetailShopifyData(date) {
   const domain  = process.env.SHOPIFY_RETAIL_DOMAIN
   const token   = process.env.SHOPIFY_RETAIL_TOKEN
 
-  if (!domain || !token) {
-    console.warn('[store-performance] Retail Shopify env vars not set')
-    return STORE_MAP.map(s => ({ id: s.id, transactions: 0, revenue: 0, atv: 0, vsYesterday: null }))
-  }
-
   const headers = { 'X-Shopify-Access-Token': token }
 
   // Yesterday string for comparison
@@ -124,9 +119,9 @@ async function fetchRetailShopifyData(date) {
 
   // Fetch locations + today's orders + yesterday's orders in parallel
   const [locResp, todayResp, yestResp] = await Promise.all([
-    fetch(`https://${domain}/admin/api/2025-01/locations.json`, { headers }).then(r => r.json()),
-    fetch(`https://${domain}/admin/api/2025-01/orders.json?status=any&created_at_min=${date}T00:00:00-08:00&created_at_max=${date}T23:59:59-08:00&limit=250`, { headers }).then(r => r.json()),
-    fetch(`https://${domain}/admin/api/2025-01/orders.json?status=any&created_at_min=${yesterday}T00:00:00-08:00&created_at_max=${yesterday}T23:59:59-08:00&limit=250`, { headers }).then(r => r.json()),
+    fetch(`https://${domain}/admin/api/2024-01/locations.json`, { headers }).then(r => r.json()),
+    fetch(`https://${domain}/admin/api/2024-01/orders.json?status=any&created_at_min=${date}T00:00:00-08:00&created_at_max=${date}T23:59:59-08:00&limit=250`, { headers }).then(r => r.json()),
+    fetch(`https://${domain}/admin/api/2024-01/orders.json?status=any&created_at_min=${yesterday}T00:00:00-08:00&created_at_max=${yesterday}T23:59:59-08:00&limit=250`, { headers }).then(r => r.json()),
   ])
 
   const locations      = locResp.locations || []
@@ -161,7 +156,7 @@ async function fetchRetailShopifyData(date) {
     const today = todayByLoc[loc.id] || { transactions: 0, revenue: 0 }
     const yest  = yestByLoc[loc.id]  || { revenue: 0 }
     const atv   = today.transactions > 0 ? today.revenue / today.transactions : 0
-    const vsYesterday = (yest.revenue > 0 && today.revenue > 0)
+    const vsYesterday = yest.revenue > 0
       ? (((today.revenue - yest.revenue) / yest.revenue) * 100).toFixed(1) + '%'
       : null
 

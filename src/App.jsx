@@ -89,6 +89,8 @@ const S = {
     margin: '0 auto',
   },
   row: {
+    display: 'flex',
+    gap: 16,
     marginBottom: 16,
   },
   card: {
@@ -1075,12 +1077,13 @@ export default function App() {
         ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#F05380;border-radius:2px}
         .ncmd-nav{overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
         .ncmd-nav button{flex-shrink:0}
-        .ncmd-row{display:flex;gap:16px;margin-bottom:16px}
+        .ncmd-row{display:flex}
         .ncmd-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
         @media(max-width:700px){
           .ncmd-header{flex-wrap:wrap;gap:10px;height:auto!important;padding:14px 16px!important}
           .ncmd-body{padding:16px!important}
-          .ncmd-row{flex-direction:column}
+          .ncmd-row{flex-direction:column!important;gap:0!important}
+          .ncmd-row>*{margin-bottom:12px}
           .ncmd-cm-callout{flex-direction:column!important;align-items:flex-start!important;gap:10px!important}
           .ncmd-cm-right{flex-direction:column!important;align-items:flex-start!important;gap:6px!important}
           .ncmd-opp-header{flex-direction:column!important;align-items:flex-start!important;gap:10px!important}

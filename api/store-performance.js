@@ -161,7 +161,7 @@ async function fetchRetailShopifyData(date) {
     const today = todayByLoc[loc.id] || { transactions: 0, revenue: 0 }
     const yest  = yestByLoc[loc.id]  || { revenue: 0 }
     const atv   = today.transactions > 0 ? today.revenue / today.transactions : 0
-    const vsYesterday = yest.revenue > 0
+    const vsYesterday = (yest.revenue > 0 && today.revenue > 0)
       ? (((today.revenue - yest.revenue) / yest.revenue) * 100).toFixed(1) + '%'
       : null
 

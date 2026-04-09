@@ -1,3 +1,5 @@
+import { createHmac, createHash } from 'crypto'
+
 /**
  * Profit Pulse Agent
  *
@@ -75,21 +77,21 @@ async function fetchCashPosition() {
 // ─── P&L by channel via QuickBooks + each platform ───────────────────────────
 
 async function fetchChannelPnL() {
-  const [dtcData, retailData, adSpend] = await Promise.all([
+  const [dtcData, retailData, adSpend, amazonData] = await Promise.all([
     fetchDTCShopify(),
     fetchRetailShopify(),
     fetchAdSpend(),
-    // TODO: fetchAmazon(), fetchQuickBooks()
+    fetchAmazon(),
   ])
 
   const dtcAdSpend = adSpend > 0 ? `$${adSpend.toFixed(2)}` : '$0'
 
   return [
-    { name: 'Retail',           revenue: `$${retailData.revenue.toFixed(2)}`, cogs: `$${retailData.cogs.toFixed(2)}`, margin: retailData.revenue > 0 ? `${retailData.margin}%` : '—', adSpend: null,       net: `$${retailData.net.toFixed(2)}`, status: retailData.revenue > 0 && retailData.margin < 70 ? 'warn' : 'ok' },
-    { name: 'Online',       revenue: `$${dtcData.revenue.toFixed(2)}`,    cogs: `$${dtcData.cogs.toFixed(2)}`,    margin: dtcData.revenue > 0 ? `${dtcData.margin}%` : '—',     adSpend: dtcAdSpend, net: `$${dtcData.net.toFixed(2)}`,    status: dtcData.revenue > 0 && dtcData.margin < 70 ? 'warn' : 'ok' },
-    { name: 'Amazon',           revenue: '$0',                                cogs: '$0',                             margin: '—',                                                    adSpend: '$0',  net: '$0',                            status: 'ok' },
-    { name: 'Wholesale / B2B',  revenue: '$0',                                cogs: '$0',                             margin: '—',                                                    adSpend: null,  net: '$0',                            status: 'ok' },
-    { name: 'Sublease Income',  revenue: '$0',                                cogs: '$0',                             margin: '—',                                                    adSpend: null,  net: '$0',                            status: 'ok' },
+    { name: 'Retail',          revenue: `$${retailData.revenue.toFixed(2)}`,  cogs: `$${retailData.cogs.toFixed(2)}`,  margin: retailData.revenue > 0 ? `${retailData.margin}%` : '—',   adSpend: null,       net: `$${retailData.net.toFixed(2)}`,   status: retailData.revenue > 0 && retailData.margin < 70 ? 'warn' : 'ok' },
+    { name: 'Online',          revenue: `$${dtcData.revenue.toFixed(2)}`,     cogs: `$${dtcData.cogs.toFixed(2)}`,     margin: dtcData.revenue > 0 ? `${dtcData.margin}%` : '—',         adSpend: dtcAdSpend, net: `$${dtcData.net.toFixed(2)}`,      status: dtcData.revenue > 0 && dtcData.margin < 70 ? 'warn' : 'ok' },
+    { name: 'Amazon',          revenue: `$${amazonData.revenue.toFixed(2)}`,  cogs: '$0',                              margin: '—',                                                       adSpend: null,       net: `$${amazonData.revenue.toFixed(2)}`, status: 'ok' },
+    { name: 'Wholesale / B2B', revenue: '$0',                                 cogs: '$0',                              margin: '—',                                                       adSpend: null,       net: '$0',                              status: 'ok' },
+    { name: 'Sublease Income', revenue: '$0',                                 cogs: '$0',                              margin: '—',                                                       adSpend: null,       net: '$0',                              status: 'ok' },
   ]
 }
 
@@ -287,6 +289,117 @@ async function fetchAdSpend() {
   }
 
   return total
+}
+
+// ─── Amazon SP-API orders ─────────────────────────────────────────────────────
+
+async function fetchAmazon() {
+  const clientId     = process.env.AMAZON_SP_CLIENT_ID
+  const clientSecret = process.env.AMAZON_SP_CLIENT_SECRET
+  const refreshToken = process.env.AMAZON_SP_REFRESH_TOKEN
+  const awsKeyId     = process.env.AMAZON_SP_AWS_ACCESS_KEY_ID
+  const awsSecret    = process.env.AMAZON_SP_AWS_SECRET_ACCESS_KEY
+
+  if (!clientId || !clientSecret || !refreshToken || !awsKeyId || !awsSecret) {
+    console.warn('[profit-pulse] Amazon SP-API env vars not set')
+    return { revenue: 0, orders: 0 }
+  }
+
+  try {
+    // ── 1. Exchange refresh token for LWA access token ──────────────────────
+    const tokenRes = await fetch('https://api.amazon.com/auth/o2/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type:    'refresh_token',
+        refresh_token: refreshToken,
+        client_id:     clientId,
+        client_secret: clientSecret,
+      }),
+    })
+    const tokenData = await tokenRes.json()
+    if (!tokenData.access_token) {
+      console.warn('[profit-pulse] Amazon LWA token exchange failed:', JSON.stringify(tokenData).slice(0, 300))
+      return { revenue: 0, orders: 0 }
+    }
+    const accessToken = tokenData.access_token
+
+    // ── 2. Build request ─────────────────────────────────────────────────────
+    const today        = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' })
+    const host         = 'sellingpartnerapi-na.amazon.com'
+    const path         = '/orders/v0/orders'
+    const method       = 'GET'
+    const region       = 'us-east-1'
+    const service      = 'execute-api'
+
+    // Query params must be sorted alphabetically for canonical request
+    const rawParams = {
+      CreatedAfter:      `${today}T00:00:00Z`,
+      CreatedBefore:     `${today}T23:59:59Z`,
+      MarketplaceIds:    'ATVPDKIKX0DER',
+      MaxResultsPerPage: '100',
+      OrderStatuses:     'Shipped,Unshipped,PartiallyShipped,Pending',
+    }
+    const queryString = Object.keys(rawParams)
+      .sort()
+      .map(k => `${encodeURIComponent(k)}=${encodeURIComponent(rawParams[k])}`)
+      .join('&')
+
+    // ── 3. AWS Signature V4 ──────────────────────────────────────────────────
+    const now       = new Date()
+    const amzDate   = now.toISOString().replace(/[:-]/g, '').replace(/\.\d{3}/, '')  // e.g. 20260409T123456Z
+    const dateStamp = amzDate.slice(0, 8)
+
+    const canonicalHeaders = `host:${host}\nx-amz-access-token:${accessToken}\nx-amz-date:${amzDate}\n`
+    const signedHeaders    = 'host;x-amz-access-token;x-amz-date'
+    const payloadHash      = createHash('sha256').update('').digest('hex')
+
+    const canonicalRequest = [method, path, queryString, canonicalHeaders, signedHeaders, payloadHash].join('\n')
+
+    const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`
+    const stringToSign    = [
+      'AWS4-HMAC-SHA256',
+      amzDate,
+      credentialScope,
+      createHash('sha256').update(canonicalRequest).digest('hex'),
+    ].join('\n')
+
+    const hmac = (key, data) => createHmac('sha256', key).update(data).digest()
+    const signingKey = hmac(hmac(hmac(hmac(`AWS4${awsSecret}`, dateStamp), region), service), 'aws4_request')
+    const signature  = createHmac('sha256', signingKey).update(stringToSign).digest('hex')
+
+    const authHeader = `AWS4-HMAC-SHA256 Credential=${awsKeyId}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`
+
+    // ── 4. Call SP-API Orders endpoint ───────────────────────────────────────
+    const apiRes = await fetch(`https://${host}${path}?${queryString}`, {
+      method,
+      headers: {
+        host:                 host,
+        'x-amz-access-token': accessToken,
+        'x-amz-date':         amzDate,
+        Authorization:        authHeader,
+      },
+    })
+
+    const apiData = await apiRes.json()
+
+    if (!apiRes.ok || !apiData.payload) {
+      console.warn('[profit-pulse] Amazon SP-API response error:', JSON.stringify(apiData).slice(0, 400))
+      return { revenue: 0, orders: 0 }
+    }
+
+    // ── 5. Sum order totals ──────────────────────────────────────────────────
+    const orderList = apiData.payload.Orders || []
+    let revenue = 0
+    orderList.forEach(order => {
+      revenue += parseFloat(order.OrderTotal?.Amount || 0)
+    })
+
+    return { revenue, orders: orderList.length }
+  } catch (err) {
+    console.warn('[profit-pulse] Amazon fetch error:', err.message)
+    return { revenue: 0, orders: 0 }
+  }
 }
 
 // ─── Receivables aging via QuickBooks ────────────────────────────────────────

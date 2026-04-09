@@ -54,9 +54,11 @@ export default async function handler(req, res) {
   const region = 'us-east-1'
   const service = 'execute-api'
 
+  const now        = new Date()
+  const twoMinsAgo = new Date(now.getTime() - 3 * 60 * 1000).toISOString().replace(/\.\d{3}/, '')
   const rawParams = {
     CreatedAfter:      `${today}T00:00:00Z`,
-    CreatedBefore:     `${today}T23:59:59Z`,
+    CreatedBefore:     twoMinsAgo,
     MarketplaceIds:    'ATVPDKIKX0DER',
     MaxResultsPerPage: '10',
   }
@@ -65,7 +67,6 @@ export default async function handler(req, res) {
     .map(k => `${encodeURIComponent(k)}=${encodeURIComponent(rawParams[k])}`)
     .join('&')
 
-  const now       = new Date()
   const amzDate   = now.toISOString().replace(/[:-]/g, '').replace(/\.\d{3}/, '')
   const dateStamp = amzDate.slice(0, 8)
 

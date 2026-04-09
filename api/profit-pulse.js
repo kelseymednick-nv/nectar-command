@@ -332,10 +332,11 @@ async function fetchAmazon() {
     const region       = 'us-east-1'
     const service      = 'execute-api'
 
-    // Query params must be sorted alphabetically for canonical request
+    // CreatedBefore must be at least 2 minutes before current time (Amazon requirement)
+    const twoMinsAgo = new Date(now.getTime() - 3 * 60 * 1000).toISOString().replace(/\.\d{3}/, '')
     const rawParams = {
       CreatedAfter:      `${today}T00:00:00Z`,
-      CreatedBefore:     `${today}T23:59:59Z`,
+      CreatedBefore:     twoMinsAgo,
       MarketplaceIds:    'ATVPDKIKX0DER',
       MaxResultsPerPage: '100',
       OrderStatuses:     'Shipped,Unshipped,PartiallyShipped,Pending',

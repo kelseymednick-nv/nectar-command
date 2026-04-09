@@ -332,6 +332,9 @@ async function fetchAmazon() {
     const region       = 'us-east-1'
     const service      = 'execute-api'
 
+    // ── 3. AWS Signature V4 ──────────────────────────────────────────────────
+    const now       = new Date()
+
     // CreatedBefore must be at least 2 minutes before current time (Amazon requirement)
     const twoMinsAgo = new Date(now.getTime() - 3 * 60 * 1000).toISOString().replace(/\.\d{3}/, '')
     const rawParams = {
@@ -345,9 +348,6 @@ async function fetchAmazon() {
       .sort()
       .map(k => `${encodeURIComponent(k)}=${encodeURIComponent(rawParams[k])}`)
       .join('&')
-
-    // ── 3. AWS Signature V4 ──────────────────────────────────────────────────
-    const now       = new Date()
     const amzDate   = now.toISOString().replace(/[:-]/g, '').replace(/\.\d{3}/, '')  // e.g. 20260409T123456Z
     const dateStamp = amzDate.slice(0, 8)
 

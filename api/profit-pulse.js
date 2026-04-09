@@ -371,32 +371,58 @@ async function fetchAmazon() {
 
     const authHeader = `AWS4-HMAC-SHA256 Credential=${awsKeyId}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`
 
-    // ── 4. Call SP-API Orders endpoint ───────────────────────────────────────
-    const apiRes = await fetch(`https://${host}${path}?${queryString}`, {
-      method,
-      headers: {
-        host:                 host,
-        'x-amz-access-token': accessToken,
-        'x-amz-date':         amzDate,
-        Authorization:        authHeader,
-      },
-    })
+    // ── 4. Call SP-API Orders endpoint (with pagination) ────────────────────
+    const makeSignedRequest = async (url) => {
+      const reqNow       = new Date()
+      const reqAmzDate   = reqNow.toISOString().replace(/[:-]/g, '').replace(/\.\d{3}/, '')
+      const reqDateStamp = reqAmzDate.slice(0, 8)
+      const reqUrl       = new URL(url)
+      const reqPath      = reqUrl.pathname
+      const reqQuery     = reqUrl.search.slice(1) // strip leading '?'
 
-    const apiData = await apiRes.json()
+      const reqCanonicalHeaders = `host:${host}\nx-amz-access-token:${accessToken}\nx-amz-date:${reqAmzDate}\n`
+      const reqCanonicalRequest = ['GET', reqPath, reqQuery, reqCanonicalHeaders, signedHeaders, payloadHash].join('\n')
+      const reqCredScope        = `${reqDateStamp}/${region}/${service}/aws4_request`
+      const reqStringToSign     = ['AWS4-HMAC-SHA256', reqAmzDate, reqCredScope, createHash('sha256').update(reqCanonicalRequest).digest('hex')].join('\n')
+      const reqSigningKey       = hmac(hmac(hmac(hmac(`AWS4${awsSecret}`, reqDateStamp), region), service), 'aws4_request')
+      const reqSig              = createHmac('sha256', reqSigningKey).update(reqStringToSign).digest('hex')
+      const reqAuth             = `AWS4-HMAC-SHA256 Credential=${awsKeyId}/${reqCredScope}, SignedHeaders=${signedHeaders}, Signature=${reqSig}`
 
-    if (!apiRes.ok || !apiData.payload) {
-      console.warn('[profit-pulse] Amazon SP-API response error:', JSON.stringify(apiData).slice(0, 400))
-      return { revenue: 0, orders: 0 }
+      return fetch(url, {
+        method: 'GET',
+        headers: { 'x-amz-access-token': accessToken, 'x-amz-date': reqAmzDate, Authorization: reqAuth },
+      })
     }
 
+    let allOrders = []
+    let nextToken = null
+    let page = 0
+
+    do {
+      const url = nextToken
+        ? `https://${host}${path}?NextToken=${encodeURIComponent(nextToken)}`
+        : `https://${host}${path}?${queryString}`
+
+      const apiRes  = await makeSignedRequest(url)
+      const apiData = await apiRes.json()
+
+      if (!apiRes.ok || !apiData.payload) {
+        console.warn('[profit-pulse] Amazon SP-API error:', JSON.stringify(apiData).slice(0, 400))
+        break
+      }
+
+      allOrders = allOrders.concat(apiData.payload.Orders || [])
+      nextToken = apiData.payload.NextToken || null
+      page++
+    } while (nextToken && page < 10) // safety cap: max 10 pages (1000 orders)
+
     // ── 5. Sum order totals ──────────────────────────────────────────────────
-    const orderList = apiData.payload.Orders || []
     let revenue = 0
-    orderList.forEach(order => {
+    allOrders.forEach(order => {
       revenue += parseFloat(order.OrderTotal?.Amount || 0)
     })
 
-    return { revenue, orders: orderList.length }
+    return { revenue, orders: allOrders.length }
   } catch (err) {
     console.warn('[profit-pulse] Amazon fetch error:', err.message)
     return { revenue: 0, orders: 0 }
